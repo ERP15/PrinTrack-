@@ -26,26 +26,24 @@
 
                 <div class="form-group">
                     <label for="username">Email or Username</label>
-                    <input
-                        type="text"
-                        id="username"
-                        name="username"
-                        placeholder="Enter your email or username"
-                        required
-                        autocomplete="username" />
+                    <input type="text"
+                           id="username"
+                           name="username"
+                           placeholder="Enter your email or username"
+                           required
+                           autocomplete="username" />
                 </div>
 
                 <div class="form-group">
                     <label for="password">Password</label>
                     <div class="password-wrapper">
-                        <input
-                            asp-for="password"
-                            type="password"
-                            id="password"
-                            name="password"
-                            placeholder="Enter your password"
-                            required
-                            autocomplete="current-password" />
+                        <input asp-for="password"
+                               type="password"
+                               id="password"
+                               name="password"
+                               placeholder="Enter your password"
+                               required
+                               autocomplete="current-password" />
                         <button type="button" class="password-toggle" id="passwordToggle" title="Toggle password visibility">
                             <span class="eye-icon">👁️</span>
                         </button>
@@ -86,7 +84,9 @@
 </div>
 
 @section Scripts {
-    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
     <script>
         document.getElementById('loginForm').addEventListener('submit', function (e) {
             const username = document.getElementById('username').value.trim();
