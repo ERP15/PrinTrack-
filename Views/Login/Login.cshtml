@@ -5,141 +5,47 @@
     Layout = "~/views/shared/_loginlayout.cshtml";
 }
 
-<div class="login-container">
-    <div class="login-box">
-        <div class="login-branding">
-            <div class="branding-content">
-                <div class="branding-icon">🖨️</div>
-                <h1 class="branding-title">PrintWeaver</h1>
-                <p class="branding-subtitle">Professional Print Management System</p>
+
+<div class="container d-flex align-items-center justify-content-center min-vh-100 bg-light">
+    <div class="card shadow-lg p-4" style="max-width: 400px; width: 100%;">
+        <div class="text-center mb-4">
+            <img src="~/Images/logo.png" alt="Logo" class="img-fluid mb-3" style="max-height: 60px;">
+            <h1 class="fw-bold text-primary">PrinTrack</h1>
+            <p class="text-muted">Welcome back! Please login to your account.</p>
+        </div>
+        <form asp-action="Login" method="post" novalidate>
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+            <div class="mb-3">
+                <label for="Email" class="form-label">Email address</label>
+                <input asp-for="Email" class="form-control" placeholder="name@example.com" />
+                <span asp-validation-for="Email" class="text-danger"></span>
             </div>
-        </div>
+            <div class="mb-3">
+                <label for="User" class="form-label">UserName</label>
+                <input asp-for="user" class="form-control" placeholder="Your Name" />
+                <span asp-validation-for="user" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label for="Password" class="form-label">Password</label>
+                <input asp-for="password" type="password" class="form-control" placeholder="••••••••" />
+                <span asp-validation-for="password" class="text-danger"></span>
+            </div>
+            <div class="form-check mb-3">
+                <label class="form-check-label">
+                    <input class="form-check-input" type="checkbox">Show Password
+                </label>
 
-        <div class="login-form-section">
-            <form class="login-form" id="loginForm" asp-action="Login" method="post" novalidate>
-                <h2 class="form-title">Welcome Back</h2>
-                <p class="form-subtitle">Sign in to your account</p>
+            </div>
 
-                <div asp-validation-summary="ModelOnly" class="error-message"></div>
-                <div id="errorMessage" class="error-message hidden"></div>
-                <div id="successMessage" class="success-message hidden"></div>
+            <div class="d-grid">
+                <button type="submit" class="btn btn-primary btn-block">Login</button>
+            </div>
 
-                <div class="form-group">
-                    <label for="username">Email or Username</label>
-                    <input type="text"
-                           id="username"
-                           name="username"
-                           placeholder="Enter your email or username"
-                           required
-                           autocomplete="username" />
-                </div>
-
-                <div class="form-group">
-                    <label for="password">Password</label>
-                    <div class="password-wrapper">
-                        <input asp-for="password"
-                               type="password"
-                               id="password"
-                               name="password"
-                               placeholder="Enter your password"
-                               required
-                               autocomplete="current-password" />
-                        <button type="button" class="password-toggle" id="passwordToggle" title="Toggle password visibility">
-                            <span class="eye-icon">👁️</span>
-                        </button>
-                    </div>
-                    <span asp-validation-for="password" class="text-danger"></span>
-                </div>
-
-                <div class="form-group">
-                    <label for="role">Login as</label>
-                    <select id="role" name="role" required>
-                        <option value="">-- Select Role --</option>
-                        <option value="admin">Administrator</option>
-                        <option value="cashier">Cashier</option>
-                        <option value="staff">Staff / Employee</option>
-                    </select>
-                </div>
-
-                <div class="form-checkbox">
-                    <input type="checkbox" id="rememberMe" name="rememberMe" />
-                    <label for="rememberMe">Remember me for 30 days</label>
-                </div>
-
-                <div class="forgot-password-wrap">
-                    <a href="#" class="forgot-password">Forgot your password?</a>
-                </div>
-
-                <button type="submit" class="login-button" id="loginBtn">
-                    <span id="btnText">Sign In</span>
-                    <div id="loadingSpinner" class="spinner hidden"></div>
-                </button>
-
-                <div id="loadingMessage" class="loading hidden">
-                    <span class="spinner"></span>Logging in...
-                </div>
-            </form>
-        </div>
+        </form>
     </div>
 </div>
 
+
 @section Scripts {
-    @{
-        await Html.RenderPartialAsync("_ValidationScriptsPartial");
-    }
-    <script>
-        document.getElementById('loginForm').addEventListener('submit', function (e) {
-            const username = document.getElementById('username').value.trim();
-            const password = document.getElementById('password').value;
-            const role = document.getElementById('role').value;
-
-            if (!username || !password || !role) {
-                e.preventDefault();
-                showError('Please fill in all fields');
-                return;
-            }
-
-            if (password.length < 6) {
-                e.preventDefault();
-                showError('Password must be at least 6 characters');
-                return;
-            }
-
-            const loginBtn = document.getElementById('loginBtn');
-            const loadingSpinner = document.getElementById('loadingSpinner');
-            const btnText = document.getElementById('btnText');
-            const loadingMessage = document.getElementById('loadingMessage');
-
-            loginBtn.disabled = true;
-            btnText.textContent = 'Signing in...';
-            loadingSpinner.classList.remove('hidden');
-            loadingMessage.classList.remove('hidden');
-        });
-
-        function showError(message) {
-            const errorDiv = document.getElementById('errorMessage');
-            errorDiv.textContent = message;
-            errorDiv.classList.remove('hidden');
-            document.getElementById('successMessage').classList.add('hidden');
-        }
-
-        document.getElementById('username').addEventListener('focus', () => {
-            document.getElementById('errorMessage').classList.add('hidden');
-        });
-
-        document.getElementById('password').addEventListener('focus', () => {
-            document.getElementById('errorMessage').classList.add('hidden');
-        });
-
-        const passwordToggle = document.getElementById('passwordToggle');
-        const passwordInput = document.getElementById('password');
-        const eyeIcon = document.querySelector('.eye-icon');
-
-        passwordToggle.addEventListener('click', function (e) {
-            e.preventDefault();
-            const isPassword = passwordInput.type === 'password';
-            passwordInput.type = isPassword ? 'text' : 'password';
-            eyeIcon.textContent = isPassword ? '👁️‍🗨️' : '👁️';
-        });
-    </script>
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
 }
