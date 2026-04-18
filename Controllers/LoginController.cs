@@ -39,11 +39,11 @@ namespace PrintTrack.Controllers
                 return View(new User());
             }
 
-            var foundUser = DemoUsers.FirstOrDefault(u =>
-                (u.Email.Equals(username, StringComparison.OrdinalIgnoreCase) ||
-                 u.Username.Equals(username, StringComparison.OrdinalIgnoreCase)) &&
-                u.Password == password &&
-                u.Role.Equals(role, StringComparison.OrdinalIgnoreCase));
+            var foundUser = DemoUsers.FirstOrDefault(users =>
+                (users.Email.Equals(username, StringComparison.OrdinalIgnoreCase) ||
+                 users.Username.Equals(username, StringComparison.OrdinalIgnoreCase)) &&
+                users.Password == password &&
+                users.Role.Equals(role, StringComparison.OrdinalIgnoreCase));
 
             if (string.IsNullOrEmpty(foundUser.Username))
             {
