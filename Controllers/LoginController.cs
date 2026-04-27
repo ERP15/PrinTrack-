@@ -4,17 +4,19 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PrintTrack.Models;
+using PrintTrack.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace PrintTrack.Controllers
 {
     public class LoginController : Controller
     {
-        private static readonly List<(string Email, string Username, string Password, string Role)> DemoUsers =
-        [
-            ("admin@printtrack.local", "admin", "admin123", "admin"),
-            ("cashier@printtrack.local", "cashier1", "cashier123", "cashier"),
-            ("staff@printtrack.local", "staff1", "staff123", "staff")
-        ];
+        private readonly ApplicationDBContext _context;
+
+        public LoginController(ApplicationDBContext context)
+        {
+            _context = context;
+        }
 
         [AllowAnonymous]
         [HttpGet]
@@ -22,7 +24,7 @@ namespace PrintTrack.Controllers
         {
             if (User.Identity?.IsAuthenticated == true)
             {
-                return RedirectToAction("Index", "Dashboard");
+                return RedirectToAction("Index", "Admin");
             }
 
             return View(new User());
@@ -31,31 +33,29 @@ namespace PrintTrack.Controllers
         [AllowAnonymous]
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Login(string username, string password, string role, bool rememberMe = false)
+        public async Task<IActionResult> Login(string UserName, string password, string role, bool rememberMe = false)
         {
-            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(role))
+            if (string.IsNullOrWhiteSpace(UserName ) || string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(role))
             {
                 ModelState.AddModelError(string.Empty, "Please fill in all fields.");
                 return View(new User());
             }
 
-            var foundUser = DemoUsers.FirstOrDefault(users =>
-                (users.Email.Equals(username, StringComparison.OrdinalIgnoreCase) ||
-                 users.Username.Equals(username, StringComparison.OrdinalIgnoreCase)) &&
-                users.Password == password &&
-                users.Role.Equals(role, StringComparison.OrdinalIgnoreCase));
+            var auth_user = await _context.Users
+                .FirstOrDefaultAsync(users => (users.user_email == UserName || users.username == UserName) && users.user_role == role);
 
-            if (string.IsNullOrEmpty(foundUser.Username))
+
+            if (auth_user == null || !BCrypt.Net.BCrypt.Verify(password, auth_user.password))
             {
-                ModelState.AddModelError(string.Empty, "Invalid username/email, password, or role.");
+                ModelState.AddModelError(string.Empty, "Invalid username, password, or role.");
                 return View(new User());
             }
 
             var claims = new List<Claim>
             {
-                new(ClaimTypes.Name, foundUser.Username),
-                new(ClaimTypes.Email, foundUser.Email),
-                new(ClaimTypes.Role, foundUser.Role)
+                new Claim(ClaimTypes.Name, auth_user.username),
+                new Claim(ClaimTypes.Email, auth_user.user_email),
+                new Claim(ClaimTypes.Role, auth_user.user_role)
             };
 
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
@@ -63,9 +63,7 @@ namespace PrintTrack.Controllers
             var authProperties = new AuthenticationProperties
             {
                 IsPersistent = rememberMe,
-                ExpiresUtc = rememberMe
-                    ? DateTimeOffset.UtcNow.AddDays(30)
-                    : DateTimeOffset.UtcNow.AddHours(2)
+                ExpiresUtc = rememberMe ? DateTimeOffset.UtcNow.AddDays(30) : DateTimeOffset.UtcNow.AddHours(2)
             };
 
             await HttpContext.SignInAsync(
@@ -73,7 +71,7 @@ namespace PrintTrack.Controllers
                 new ClaimsPrincipal(identity),
                 authProperties);
 
-            return RedirectToAction("Index", "Dashboard");
+            return RedirectToAction("Index", "Admin");
         }
 
         [HttpPost]
