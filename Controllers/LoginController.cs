@@ -24,7 +24,7 @@ namespace PrintTrack.Controllers
         {
             if (User.Identity?.IsAuthenticated == true)
             {
-                return RedirectToAction("Index", "Admin");
+                return RedirectToAction("Dashboard", "Admin");
             }
 
             return View(new User());
@@ -71,7 +71,7 @@ namespace PrintTrack.Controllers
                 new ClaimsPrincipal(identity),
                 authProperties);
 
-            return RedirectToAction("Index", "Admin");
+            return RedirectToAction("Dashboard", "Admin");
         }
 
         [HttpPost]
