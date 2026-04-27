@@ -6,9 +6,9 @@ namespace PrintTrack.Controllers
     public class AdminController : Controller
     {
         [Authorize(Roles ="Admin")]
-        public IActionResult Index()
+        public IActionResult Dashboard()
         {
-            return View("~/Views/Admin/Dashboard/Index.cshtml");
+            return View("~/Views/Admin/Dashboard.cshtml");
         }
     }
 }
