@@ -3,12 +3,12 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace PrintTrack.Controllers
 {
-    public class DashboardController : Controller
+    public class AdminController : Controller
     {
-        [Authorize]
+        [Authorize(Roles ="Admin")]
         public IActionResult Index()
         {
-            return View();
+            return View("~/Views/Admin/Dashboard/Index.cshtml");
         }
     }
 }
