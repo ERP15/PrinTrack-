@@ -7,7 +7,6 @@
   },
   "AllowedHosts": "*",
   "ConnectionStrings": {
-    "DefaultConnection": "Server=localhost;port=3306;Database=printtrackdb;User=root;Password=Banana@1504;"
+    "DefaultConnection": "Server=localhost;port=3306;Database=CHANGE_ME;User=CHANGE_ME;Password=CHANGE_ME;"
   }
-}
 }
