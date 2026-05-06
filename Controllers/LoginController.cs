@@ -35,7 +35,7 @@ namespace PrintTrack.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(string UserName, string password, string role, bool rememberMe = false)
         {
-            if (string.IsNullOrWhiteSpace(UserName ) || string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(role))
+            if (string.IsNullOrWhiteSpace(UserName) || string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(role))
             {
                 ModelState.AddModelError(string.Empty, "Please fill in all fields.");
                 return View(new User());

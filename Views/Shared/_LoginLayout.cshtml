@@ -8,8 +8,22 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/PrintTrack.styles.css" asp-append-version="true" />
 </head>
-<body>
-    @RenderBody()
+<body class="login-layout">
+    <div class="login-container">
+        <div class="login-box">
+            <div class="login-branding">
+                <div class="branding-content">
+                    <div class="branding-icon">🖨️</div>
+                    <h1 class="branding-title">PrintTrack</h1>
+                    <p class="branding-subtitle">PrintWeaver's Sales and Inventory Management System</p>
+                </div>
+            </div>
+
+            <div class="login-form-section">
+                @RenderBody()
+            </div>
+        </div>
+    </div>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>

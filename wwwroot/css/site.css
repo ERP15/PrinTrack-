@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins&display=swap');
+
 html {
     font-size: 14px;
 }
@@ -17,12 +19,119 @@ html {
     min-height: 100%;
 }
 
-body {
-    margin-bottom: 60px;
+*,
+::after,
+::before {
+    box-sizing: border-box;
 }
 
+
+/* Site layout styles */
+body.site-layout {
+    font-family: 'Poppins', sans-serif;
+    margin: 0;
+    background-repeat: no-repeat;
+    background-position: center bottom;
+    background-size: cover;
+    margin-bottom: 60px;
+    background-color: #ffffff; /* keep body white */
+}
+
+h3 {
+    font-weight: 600;
+    color: #fff;
+}
+
+a {
+    cursor: pointer;
+    text-decoration: none;
+    font-family: 'Poppins', sans-serif;
+}
+
+li {
+    list-style: none;
+}
+/* Layout skeleton */
+.wrapper {
+    align-items: stretch;
+    display: flex;
+    width: 100%;
+}
+
+#sidebar {
+    max-width: 264px;
+    min-width: 264px;
+    transition: all 0.35s ease-in-out;
+    box-shadow: 0 0 35px 0 rgba(49, 57, 66, 0.5);
+    z-index: 1111;
+    background: yellowgreen;
+    color: #083006;
+}
+
+/*Sidebar collapse*/
+
+#sidebar.collapsed {
+   margin-left: -264px;
+}
+.main {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    width: 100%;
+    overflow: hidden;
+    transition: all 0.35s ease-in-out;
+    background-color: transparent;
+    color: inherit;
+}
+
+    .main .navbar {
+        background-color: #9ACD32;
+        color: #083006;
+        border-bottom-color: rgba(8, 48, 6, 0.12);
+    }
+
+    .main .navbar .nav-link,
+    .main .navbar .btn,
+    .main .navbar .navbar-toggler {
+        color: #083006;
+    }
+
+.sidebar-logo {
+    padding: 1.15rem 1.5rem;
+}
+
+.sidebar-logo a {
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.sidebar-nav {
+    padding: 0;
+}
+
+.sidebar-header {
+    color: #e9ecef;
+    font-size: .75rem;
+    padding: 1.5rem 1.5rem .375rem;
+}
+.navbar-toggler {
+    padding: .25rem .75rem;
+}
+
+.navbar-toggler-icon {
+    display: inline-block;
+    width: 1.5em;
+    height: 1.5em;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 100%;
+    background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath stroke='black' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3E%3C/svg%3E");
+}
+
+
+
 /* Login page styles */
-body {
+body.login-layout {
     margin: 0;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
@@ -49,13 +158,19 @@ body {
 }
 
 .login-branding {
-    background: linear-gradient(135deg, #2b5876, #4e4376);
+    background: linear-gradient(to bottom right, yellow, green);
     color: #fff;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 40px;
 }
+
+.main .navbar .btn.btn-danger{
+    color: #ffffff;
+    
+}
+
 
 .branding-content {
     text-align: center;
@@ -175,7 +290,7 @@ body {
     width: 100%;
     border: none;
     border-radius: 10px;
-    background: #4f46e5;
+    background: yellowgreen;
     color: #fff;
     font-weight: 600;
     padding: 12px;
@@ -187,7 +302,7 @@ body {
 }
 
     .login-button:hover {
-        background: #4338ca;
+        background: grey;
     }
 
     .login-button:disabled {
