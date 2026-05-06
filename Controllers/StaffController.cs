@@ -4,11 +4,11 @@ using PrintTrack.Models;
 
 namespace PrintTrack.Controllers
 {
-    public class HomeController : Controller
+    public class StaffController : Controller
     {
-        private readonly ILogger<HomeController> _logger;
+        private readonly ILogger<StaffController> _logger;
 
-        public HomeController(ILogger<HomeController> logger)
+        public StaffController(ILogger<StaffController> logger)
         {
             _logger = logger;
         }
