@@ -24,7 +24,14 @@ namespace PrintTrack.Controllers
         {
             if (User.Identity?.IsAuthenticated == true)
             {
-                return RedirectToAction("Dashboard", "Admin");
+                if (User.IsInRole("Admin")) { 
+                    return RedirectToAction("Dashboard", "Admin");
+                }
+                else if (User.IsInRole("Staff"))
+                {
+                    return RedirectToAction("Index", "Staff");
+                }
+
             }
 
             return View(new User());
@@ -33,29 +40,38 @@ namespace PrintTrack.Controllers
         [AllowAnonymous]
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Login(string UserName, string password, string role, bool rememberMe = false)
+        public async Task<IActionResult> Login(string username, string password, string role, bool rememberMe = false)
         {
-            if (string.IsNullOrWhiteSpace(UserName) || string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(role))
+            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(role))
             {
                 ModelState.AddModelError(string.Empty, "Please fill in all fields.");
                 return View(new User());
             }
 
             var auth_user = await _context.Users
-                .FirstOrDefaultAsync(users => (users.user_email == UserName || users.username == UserName) && users.user_role == role);
+                .FirstOrDefaultAsync(users => (users.user_email == username || users.username == username));
 
-
-            if (auth_user == null || !BCrypt.Net.BCrypt.Verify(password, auth_user.password))
+            if (auth_user == null)
             {
-                ModelState.AddModelError(string.Empty, "Invalid username, password, or role.");
+                ModelState.AddModelError("", "Invalid username or email.");
                 return View(new User());
             }
+
+            bool vaildPass = BCrypt.Net.BCrypt.Verify(password, auth_user.password);
+
+            if (!vaildPass)
+            {
+                ModelState.AddModelError("", "Invalid password.");
+                return View(new User());
+            }
+
 
             var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.Name, auth_user.username),
                 new Claim(ClaimTypes.Email, auth_user.user_email),
-                new Claim(ClaimTypes.Role, auth_user.user_role)
+                new Claim(ClaimTypes.Role, auth_user.user_role),
+                new Claim("UserId", auth_user.Id.ToString())
             };
 
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
@@ -71,7 +87,16 @@ namespace PrintTrack.Controllers
                 new ClaimsPrincipal(identity),
                 authProperties);
 
-            return RedirectToAction("Dashboard", "Admin");
+            if (auth_user.user_role == "Admin")
+            {
+                return RedirectToAction("Dashboard", "Admin");
+            }
+            else if (auth_user.user_role == "Staff")
+            {
+                return RedirectToAction("Index", "Staff");
+            }
+
+            return RedirectToAction("Login", "Login");
         }
 
         [HttpPost]

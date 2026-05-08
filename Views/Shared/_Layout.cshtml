@@ -19,21 +19,32 @@
                     <a>PrintTrack</a>
                 </div>
                 <!-- Sidebar navigation -->
-                <ul class="sidebar-nav">
-                    <li class="sidebar-header">
-                        <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Dashboard">Dashboard</a>
-                    </li>
-                </ul>
-                <ul class="sidebar-nav">
-                    <li class="sidebar-header">
-                        <a class="nav-link text-dark" asp-area="" asp-controller="Staff" asp-action="Index">Sales</a>
-                    </li>
-                </ul>
-                <ul class="sidebar-nav">
-                    <li class="sidebar-header">
-                        <a class="nav-link text-dark" asp-area="" asp-controller="Staff" asp-action="Privacy">Reports</a>
-					</li>
-                </ul>
+                @if (User.IsInRole("Admin"))
+                {
+                    <ul class="sidebar-nav">
+                        <li class="sidebar-header">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Dashboard">Dashboard</a>
+                        </li>
+                    </ul>
+                    <ul class="sidebar-nav">
+                        <li class="sidebar-header">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Inventory">Inventory</a>
+                        </li>
+                    </ul>
+                }
+                @if (User.IsInRole("Staff"))
+                {
+                    <ul class="sidebar-nav">
+                        <li class="sidebar-header">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Staff" asp-action="Index">Sales</a>
+                        </li>
+                    </ul>
+                    <ul class="sidebar-nav">
+                        <li class="sidebar-header">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Staff" asp-action="Privacy">Reports</a>
+                        </li>
+                    </ul>
+				}
             </div>
         </aside>
 
