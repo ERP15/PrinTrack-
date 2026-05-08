@@ -59,30 +59,37 @@ li {
 }
 
 #sidebar {
-    max-width: 264px;
-    min-width: 264px;
-    transition: all 0.35s ease-in-out;
-    box-shadow: 0 0 35px 0 rgba(49, 57, 66, 0.5);
-    z-index: 1111;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 264px;
+    height: 100vh;
     background: yellowgreen;
     color: #083006;
+    transition: transform 0.35s ease-in-out;
+    box-shadow: 0 0 35px 0 rgba(49, 57, 66, 0.5);
+    z-index: 1111;
+    overflow-y: auto;
 }
 
-/*Sidebar collapse*/
-
-#sidebar.collapsed {
-   margin-left: -264px;
-}
+    /* Collapse sidebar */
+    #sidebar.collapsed {
+        transform: translateX(-100%);
+    }
 .main {
+    margin-left: 264px;
+    width: calc(100% - 264px);
     display: flex;
     flex-direction: column;
     min-height: 100vh;
-    width: 100%;
-    overflow: hidden;
     transition: all 0.35s ease-in-out;
-    background-color: transparent;
-    color: inherit;
 }
+
+    /* Expand main content when sidebar hidden */
+    .main.expanded {
+        margin-left: 0;
+        width: 100%;
+    }
 
     .main .navbar {
         background-color: #9ACD32;

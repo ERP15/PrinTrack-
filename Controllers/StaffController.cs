@@ -1,6 +1,7 @@
-using System.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PrintTrack.Models;
+using System.Diagnostics;
 
 namespace PrintTrack.Controllers
 {
@@ -12,15 +13,15 @@ namespace PrintTrack.Controllers
         {
             _logger = logger;
         }
-
+        [Authorize(Roles = "Staff")]
         public IActionResult Index()
         {
-            return View();
+            return View("~/Views/Staff/Index.cshtml");
         }
-
+        [Authorize(Roles = "Staff")]
         public IActionResult Privacy()
         {
-            return View();
+            return View("~/Views/Staff/Privacy.cshtml");
         }
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
