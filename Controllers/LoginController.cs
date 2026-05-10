@@ -31,7 +31,6 @@ namespace PrintTrack.Controllers
                 {
                     return RedirectToAction("Index", "Staff");
                 }
-
             }
 
             return View(new User());
@@ -62,6 +61,12 @@ namespace PrintTrack.Controllers
             if (!vaildPass)
             {
                 ModelState.AddModelError("", "Invalid password.");
+                return View(new User());
+            }
+
+            if (!auth_user.user_role.Equals(role, StringComparison.OrdinalIgnoreCase))
+            {
+                ModelState.AddModelError("", "Invalid role selected.");
                 return View(new User());
             }
 

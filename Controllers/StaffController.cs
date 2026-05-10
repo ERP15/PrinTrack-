@@ -5,6 +5,7 @@ using System.Diagnostics;
 
 namespace PrintTrack.Controllers
 {
+    [Authorize(Roles = "Staff")]
     public class StaffController : Controller
     {
         private readonly ILogger<StaffController> _logger;
@@ -12,13 +13,11 @@ namespace PrintTrack.Controllers
         public StaffController(ILogger<StaffController> logger)
         {
             _logger = logger;
-        }
-        [Authorize(Roles = "Staff")]
+        } 
         public IActionResult Index()
         {
             return View("~/Views/Staff/Index.cshtml");
         }
-        [Authorize(Roles = "Staff")]
         public IActionResult Privacy()
         {
             return View("~/Views/Staff/Privacy.cshtml");
