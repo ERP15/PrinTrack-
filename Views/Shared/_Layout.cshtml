@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/PrintTrack.styles.css" asp-append-version="true" />
-    <script src="https://kit.fontawesome.com/ae360af17e.js" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
     
 </head>
 <body class="site-layout">
@@ -23,12 +23,19 @@
                 {
                     <ul class="sidebar-nav">
                         <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Dashboard">Dashboard</a>
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Dashboard"> 
+                                <i class="fa-solid fa-gauge pe-2"></i>
+                                Dashboard
+                            </a>
                         </li>
                     </ul>
                     <ul class="sidebar-nav">
                         <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Inventory">Inventory</a>
+                            
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Inventory"> 
+                                <i class="fa-solid fa-boxes-stacked pe-2"></i>
+                                Inventory
+                            </a>
                         </li>
                     </ul>
                 }
@@ -36,12 +43,18 @@
                 {
                     <ul class="sidebar-nav">
                         <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Staff" asp-action="Index">Sales</a>
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Staff" asp-action="Index"> 
+                                <i class="fa-solid fa-cash-register pe-2"></i>
+                                Sales
+                            </a>
                         </li>
                     </ul>
                     <ul class="sidebar-nav">
                         <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Staff" asp-action="Privacy">Reports</a>
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Staff" asp-action="Privacy">
+                                <i class="fa-solid fa-chart-column pe-2"></i>
+                                Reports
+                            </a>
                         </li>
                     </ul>
 				}
