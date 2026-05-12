@@ -1,0 +1,26 @@
+﻿@model PrintTrack.Models.Inventory
+
+<h2>Delete Item</h2>
+
+<h4>Are you sure?</h4>
+
+<div>
+    <strong>@Model.ItemName</strong>
+</div>
+
+<form asp-action="Delete">
+
+    <input type="hidden"
+           asp-for="ItemID" />
+
+    <button type="submit"
+            class="btn btn-danger">
+        Delete
+    </button>
+
+    <a asp-action="Index"
+       class="btn btn-secondary">
+        Cancel
+    </a>
+
+</form>

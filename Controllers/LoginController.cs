@@ -29,7 +29,7 @@ namespace PrintTrack.Controllers
                 }
                 else if (User.IsInRole("Staff"))
                 {
-                    return RedirectToAction("Index", "Staff");
+                    return RedirectToAction("Sales", "Staff");
                 }
             }
 
@@ -98,7 +98,7 @@ namespace PrintTrack.Controllers
             }
             else if (auth_user.user_role == "Staff")
             {
-                return RedirectToAction("Index", "Staff");
+                return RedirectToAction("Sales", "Staff");
             }
 
             return RedirectToAction("Login", "Login");
