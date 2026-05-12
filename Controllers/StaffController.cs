@@ -14,13 +14,13 @@ namespace PrintTrack.Controllers
         {
             _logger = logger;
         } 
-        public IActionResult Index()
+        public IActionResult Sales()
         {
-            return View("~/Views/Staff/Index.cshtml");
+            return View("~/Views/Staff/Sales.cshtml");
         }
-        public IActionResult Privacy()
+        public IActionResult SalesReport()
         {
-            return View("~/Views/Staff/Privacy.cshtml");
+            return View("~/Views/Staff/SalesReport.cshtml");
         }
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

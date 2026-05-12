@@ -29,21 +29,46 @@
                             </a>
                         </li>
                     </ul>
+
                     <ul class="sidebar-nav">
                         <li class="sidebar-header">
-                            
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Inventory"> 
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Inventory" asp-action="InventoryItems">
                                 <i class="fa-solid fa-boxes-stacked pe-2"></i>
                                 Inventory
                             </a>
                         </li>
                     </ul>
+                    <ul class="sidebar-nav">
+                        <li class="sidebar-header">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Analytics">
+                                <i class="fa-solid fa-chart-line pe-2"></i>
+                                Analytics
+                            </a>
+                        </li>
+                    </ul>
+                    <ul class="sidebar-nav">
+                        <li class="sidebar-header">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="InventoryReports">
+                                <i class="fa-solid fa-chart-line pe-2"></i>
+                                Inventory Reports
+                            </a>
+                        </li>
+                    </ul>
+                    <ul class="sidebar-nav">
+                        <li class="sidebar-header">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="SalesReports">
+                                <i class="fa-solid fa-chart-line pe-2"></i>
+                                Sales Reports
+                            </a>
+                        </li>
+                    </ul>
+
                 }
                 @if (User.IsInRole("Staff"))
                 {
                     <ul class="sidebar-nav">
                         <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Staff" asp-action="Index"> 
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Staff" asp-action="Sales"> 
                                 <i class="fa-solid fa-cash-register pe-2"></i>
                                 Sales
                             </a>
@@ -51,9 +76,9 @@
                     </ul>
                     <ul class="sidebar-nav">
                         <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Staff" asp-action="Privacy">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Staff" asp-action="SalesReport">
                                 <i class="fa-solid fa-chart-column pe-2"></i>
-                                Reports
+                               Sale Reports
                             </a>
                         </li>
                     </ul>

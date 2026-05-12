@@ -15,5 +15,10 @@ namespace PrintTrack.Data
         }
 
         public DbSet<Models.User> Users  { get; set; }
+        public DbSet<Models.Inventory> Inventory { get; set; }
+
+        public DbSet<Models.Sales> Sales { get; set; }
+
+        public DbSet<Models.SalesDetails> SalesDetails { get; set; }
     }
 }

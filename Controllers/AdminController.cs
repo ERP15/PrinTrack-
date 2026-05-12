@@ -13,7 +13,27 @@ namespace PrintTrack.Controllers
        
         public IActionResult Inventory()
         {
-            return View("~/Views/Admin/Inventory.cshtml");
+            return View("~/Views/Admin/Inventory/InventoryItems.cshtml");
+        }
+
+        public IActionResult Analytics()
+        {
+            return View("~/Views/Admin/Analytics.cshtml");
+        }
+
+        public IActionResult SalesReports()
+        {
+            return View("~/Views/Admin/SalesReports.cshtml");
+        }
+
+        public IActionResult InventoryReports()
+        {
+             return View("~/Views/Admin/InventoryReports.cshtml");
+        }
+
+         public IActionResult UserManagement()
+        {
+            return View("~/Views/Admin/UserManagement.cshtml");
         }
 
     }
