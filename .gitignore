@@ -364,4 +364,8 @@ FodyWeavers.xsd
 
 # local app settings
 appsettings.Development.json
-appsettings.json
+/appsettings.Development.json
+/appsettings.Development.json
+/appsettings.json
+/appsettings.Development.json
+/appsettings.json
