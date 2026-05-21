@@ -8,7 +8,7 @@ toggler.addEventListener("click", function () {
     main.classList.toggle("expanded");
 });
 
-// SALES MODULE - Inventory and Cart Management
+//Sales functionality
 let cartItems = [];
 let allItems = [];
 
@@ -77,16 +77,26 @@ function setupEventHandlers() {
 
         const grandTotal = calculateGrandTotal();
 
+        // prepare cart payload
+        const payloadCart = cartItems.map(i => ({
+            ItemID: i.ItemID,
+            Quantity: i.Quantity,
+            UnitPrice: i.UnitPrice,
+            SubTotal: i.Quantity * i.UnitPrice
+        }));
+
         // Get CSRF token from the page
         const token = $('input[name="__RequestVerificationToken"]').val();
 
+        
         $.ajax({
             url: '/Sales/SaveSale',
             type: 'POST',
+            contentType: 'application/json; charset=utf-8',
             headers: {
                 'RequestVerificationToken': token
             },
-            data: { grandTotal: grandTotal },
+            data: JSON.stringify({ GrandTotal: grandTotal, CartItems: payloadCart }),
             dataType: 'json',
             success: function (response) {
                 if (response.success) {

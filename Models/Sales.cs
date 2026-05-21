@@ -23,7 +23,5 @@ namespace PrintTrack.Models
         [StringLength(50, ErrorMessage = "Payment method cannot exceed 50 characters.")]
         public string PaymentMethod { get; set; }
 
-        [StringLength(500, ErrorMessage = "Remarks cannot exceed 500 characters.")]
-        public string Remarks { get; set; } = string.Empty;
     }
 }
