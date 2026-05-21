@@ -30,10 +30,14 @@ namespace PrintTrack.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult SaveSale(decimal grandTotal)
+        public IActionResult SaveSale([FromBody] SaleRequest request)
         {
+            using var transaction = _context.Database.BeginTransaction();
             try
             {
+                var grandTotal = request?.GrandTotal ?? 0m;
+                var cartItems = request?.CartItems ?? new List<SalesDetails>();
+
                 // Validate grand total
                 if (grandTotal <= 0)
                 {
@@ -47,6 +51,21 @@ namespace PrintTrack.Controllers
                     return Json(new { success = false, message = "User information not found" });
                 }
 
+                // Validate stock for each cart item
+                foreach (var item in cartItems)
+                {
+                    var inventoryItem = _context.Inventory.FirstOrDefault(i => i.ItemID == item.ItemID);
+                    if (inventoryItem == null)
+                    {
+                        return Json(new { success = false, message = $"Item with ID {item.ItemID} not found" });
+                    }
+
+                    if (item.Quantity > inventoryItem.Quantity)
+                    {
+                        return Json(new { success = false, message = $"Not enough stock for item {inventoryItem.ItemName}" });
+                    }
+                }
+
                 // Create new sale
                 var sale = new Sales()
                 {
@@ -54,17 +73,45 @@ namespace PrintTrack.Controllers
                     TotalAmount = grandTotal,
                     ProcessedBy = userId,
                     PaymentMethod = "Cash",
-                    Remarks = string.Empty
                 };
 
                 _context.Sales.Add(sale);
                 _context.SaveChanges();
 
+                // Save sale details and update inventory
+                foreach (var item in cartItems)
+                {
+                    item.SaleID = sale.SaleID;
+                    item.SubTotal = item.Quantity * item.UnitPrice;
+
+                    _context.SalesDetails.Add(item);
+
+                    var inventoryItem = _context.Inventory.FirstOrDefault(i => i.ItemID == item.ItemID);
+                    if (inventoryItem != null)
+                    {
+                        inventoryItem.Quantity -= item.Quantity;
+
+                        // ensure status is not null and update to Low Stock if needed
+                        inventoryItem.Status ??= "Active";
+                        if (inventoryItem.Quantity <= inventoryItem.ReorderLevel)
+                        {
+                            inventoryItem.Status = "Low Stock";
+                        }
+                    }
+                }
+
+                _context.SaveChanges();
+                transaction.Commit();
+
                 return Json(new { success = true, message = "Transaction saved successfully", saleId = sale.SaleID });
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = $"Error: {ex.Message}" });
+                transaction.Rollback();
+                // Log inner exception message for debugging
+                var inner = ex.InnerException?.Message ?? ex.Message;
+
+                return Json(new { success = false, message = $"Error: {inner}" });
             }
         }
 

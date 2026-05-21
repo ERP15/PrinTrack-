@@ -35,6 +35,7 @@ namespace PrintTrack.Controllers
             if (ModelState.IsValid)
             {
                 item.DateAdded = DateTime.Now;
+                item.Status ??= "Active";   // ensure non-null default
                 _context.Inventory.Add(item);
                 await _context.SaveChangesAsync();
                 return RedirectToAction(nameof(InventoryItems));

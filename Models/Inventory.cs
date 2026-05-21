@@ -32,8 +32,8 @@ namespace PrintTrack.Models
         public int ReorderLevel { get; set; }
 
         [StringLength(20, ErrorMessage = "Status cannot exceed 20 characters.")]
-        [RegularExpression(@"^(Active|Inactive|Discontinued)$", ErrorMessage = "Status must be Active, Inactive, or Discontinued.")]
-        public string Status { get; set; }
+        [RegularExpression(@"^(Active|Inactive|Discontinued|Low Stock)$", ErrorMessage = "Status must be Active, Inactive, Discontinued, or Low Stock.")]
+        public string? Status { get; set; }
 
         [Required]
         public DateTime DateAdded { get; set; }

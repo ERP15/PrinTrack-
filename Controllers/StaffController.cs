@@ -22,6 +22,10 @@ namespace PrintTrack.Controllers
         {
             return View("~/Views/Staff/SalesReport.cshtml");
         }
+        public IActionResult TransactionHistory()
+        {
+            return View("~/Views/Staff/TransactionHistory.cshtml");
+        }
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
