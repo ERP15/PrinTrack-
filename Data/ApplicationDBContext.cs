@@ -19,6 +19,6 @@ namespace PrintTrack.Data
 
         public DbSet<Models.Sales> Sales { get; set; }
 
-        //public DbSet<Models.SalesDetails> SalesDetails { get; set; }
+        public DbSet<Models.SalesDetails> SalesDetails { get; set; }
     }
 }
