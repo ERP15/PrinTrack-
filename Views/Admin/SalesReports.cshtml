@@ -1,1 +1,73 @@
-﻿<p>Sales Reports</p>
+﻿@model List<PrintTrack.Models.Sales>
+
+@{
+    ViewData["Title"] = "Sales Reports";
+}
+
+<h2 class="mb-4">Sales Reports</h2>
+
+<form method="get" class="row mb-4">
+
+    <div class="col-md-4">
+        <label>Start Date</label>
+        <input type="date"
+                id="startDate"
+               name="startDate"
+               value="@(ViewBag.StartDate != null ? ((DateTime)ViewBag.StartDate).ToString("yyyy-MM-dd") : "")"
+               class="form-control" />
+
+    </div>
+
+    <div class="col-md-4">
+        <label>End Date</label>
+        <input type="date"
+               id="endDate"
+               name="endDate"
+               value="@(ViewBag.EndDate != null ? ((DateTime)ViewBag.EndDate).ToString("yyyy-MM-dd") : "")"
+               class="form-control" />
+    </div>
+
+    <div class="col-md-2 d-flex align-items-end">
+        <button type="submit"
+                class="btn btn-primary w-100">
+            <i class="fa-solid fa-filter"></i>
+            Filter
+        </button>
+    </div>
+
+   
+    <div class="col-md-2 d-flex align-items-end">
+       <button type="button" id="exportPdfBtn" class="btn btn-danger w-100">
+            <i class="fa-solid fa-file-pdf"></i>
+            Export To PDF
+        </button>
+    </div>
+
+</form>
+
+
+
+<table class="table table-bordered table-striped">
+    <thead class="table-dark">
+        <tr>
+            <th>Sale ID</th>
+            <th>Date</th>
+            <th>Total Amount</th>
+            <th>Processed By</th>
+            <th>Payment Method</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        @foreach (var sale in Model)
+        {
+            <tr>
+                <td>@sale.SaleID</td>
+                <td>@sale.TransactionDate.ToString("MMM dd, yyyy hh:mm tt")</td>
+                <td>₱@sale.TotalAmount</td>
+                <td>@sale.ProcessedBy</td>
+                <td>@sale.PaymentMethod</td>
+            </tr>
+        }
+    </tbody>
+</table>
