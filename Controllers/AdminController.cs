@@ -1,8 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using PrintTrack.Data;
 using PrintTrack.Models;
-
+using Rotativa.AspNetCore;
 namespace PrintTrack.Controllers
 {
     [Authorize(Roles = "Admin")]
@@ -51,14 +52,92 @@ namespace PrintTrack.Controllers
             return View("~/Views/Admin/Analytics.cshtml");
         }
 
-        public IActionResult SalesReports()
+        public IActionResult SalesReports(DateTime? startDate, DateTime? endDate)
         {
-            return View("~/Views/Admin/SalesReports.cshtml");
+
+            var querySales = _context.Sales.AsQueryable();
+
+            if (startDate.HasValue)
+            {
+                querySales = querySales.Where(s => s.TransactionDate >= startDate.Value);
+            }
+
+            if (endDate.HasValue)
+            {
+                var endOfDay = endDate.Value.Date.AddDays(1).AddTicks(-1);
+                querySales = querySales.Where(s => s.TransactionDate <= endOfDay);
+            }
+
+            if(!startDate.HasValue && !endDate.HasValue)
+            {
+                ViewBag.Warning = "Please select a date range to filter the sales reports.";
+            }
+
+
+                var salesReports = querySales
+                                   .OrderByDescending(s => s.TransactionDate)
+                                   .ToList();
+
+            ViewBag.StartDate = startDate;
+            ViewBag.EndDate = endDate;
+            return View("~/Views/Admin/SalesReports.cshtml", salesReports);
         }
 
-        public IActionResult InventoryReports()
+        public IActionResult SalesReportPDF(DateTime? startDate, DateTime? endDate)
         {
-             return View("~/Views/Admin/InventoryReports.cshtml");
+
+            var querySalesPDF = _context.Sales.AsQueryable();
+
+
+            if (startDate.HasValue)
+            {
+                querySalesPDF = querySalesPDF.Where(s => s.TransactionDate >= startDate.Value);
+            }
+
+            if (endDate.HasValue)
+            {
+                var endOfDay = endDate.Value.Date.AddDays(1).AddTicks(-1);
+                querySalesPDF = querySalesPDF.Where(s => s.TransactionDate <= endOfDay);
+            }
+
+            if (!startDate.HasValue && !endDate.HasValue)
+            {
+                ViewBag.Warning = "Please select a date range to filter the sales reports.";
+            }
+
+            var salesReports = querySalesPDF
+                .OrderByDescending(s => s.TransactionDate)
+                .ToList();
+
+            return new Rotativa.AspNetCore.ViewAsPdf("~/Views/Admin/SalesReportPDF.cshtml", salesReports)
+            {
+                FileName = $"SalesReport_{DateTime.Now:yyyyMMdd}.pdf",
+                PageSize = Rotativa.AspNetCore.Options.Size.A4,
+                PageOrientation = Rotativa.AspNetCore.Options.Orientation.Portrait,
+                PageMargins = new Rotativa.AspNetCore.Options.Margins(20, 20, 20, 20)
+            };
+        }
+
+        public IActionResult InventoryReports(string status, string category)
+        {
+            var queryInventory = _context.Inventory.AsQueryable();
+
+            if (!string.IsNullOrEmpty(status))
+            {
+                queryInventory = queryInventory.Where(i => i.Status == status);
+            }
+
+            if (!string.IsNullOrEmpty(category))
+            {
+                queryInventory = queryInventory.Where(i => i.Category == category);
+            }
+            var inventoryReports = queryInventory
+                                   .OrderBy(i => i.ItemName)
+                                   .ToList();
+            var query = _context.Sales.AsQueryable();
+                       
+
+            return View("~/Views/Admin/InventoryReports.cshtml", inventoryReports);
         }
 
          public IActionResult UserManagement()

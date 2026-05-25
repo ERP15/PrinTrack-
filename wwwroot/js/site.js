@@ -1,4 +1,4 @@
-﻿//javascript controls for the sidebar toggle button.
+﻿//controls for the sidebar toggle button.
 const toggler = document.querySelector(".btn");
 const sidebar = document.querySelector("#sidebar");
 const main = document.querySelector(".main");
@@ -8,7 +8,7 @@ toggler.addEventListener("click", function () {
     main.classList.toggle("expanded");
 });
 
-//Sales functionality
+//Sales module functionality
 let cartItems = [];
 let allItems = [];
 
@@ -221,3 +221,26 @@ function updateTotalAmount() {
 function calculateGrandTotal() {
     return cartItems.reduce((sum, item) => sum + item.Total, 0);
 }
+
+//filters data table and exports to pdf
+document.getElementById("exportPdfBtn")
+    .addEventListener("click", function () {
+
+        // get values from date inputs
+        const startDate =
+            document.getElementById("startDate").value;
+        const endDate =
+            document.getElementById("endDate").value;   
+        let url = "/Admin/SalesReportPDF?";
+        if (startDate) {
+            url += `startDate=${startDate}&`;
+        }
+
+       
+        if (endDate) {
+            url += `endDate=${endDate}`;
+        }
+
+        // redirect to pdf action
+        window.location.href = url;
+    });

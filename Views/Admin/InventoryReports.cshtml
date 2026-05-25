@@ -1,1 +1,66 @@
-﻿<h2>Inventory Analytics</h2>
+﻿@model List<PrintTrack.Models.Inventory>
+
+@{
+    ViewData["Title"] = "Inventory Reports";
+}
+
+<h2 class="mb-4">Inventory Reports</h2>
+
+<form method="get" class="row mb-4">
+
+    <div class="col-md-4">
+        <label>Status</label>
+        <select name="status" class="form-control">
+            <option value="">All</option>
+            <option value="Active">Active</option>
+			<option value="Inactive">Inactive</option>
+            <option value="Low Stock">Low Stock</option>
+        </select>
+    </div>
+
+    <div class="col-md-4">
+        <label>Category</label>
+        <select name="category" class="form-control">
+            <option value="">All</option>
+            <option value="Paper">Paper</option>
+            <option value="Receipt">Receipt</option>
+        </select>
+    </div>
+
+    <div class="col-md-4 d-flex align-items-end">
+        <button type="submit"
+                class="btn btn-primary">
+            Filter
+        </button>
+    </div>
+
+</form>
+
+<table class="table table-bordered table-striped">
+    <thead class="table-dark">
+        <tr>
+            <th>Item Name</th>
+            <th>Category</th>
+            <th>Quantity</th>
+            <th>Unit</th>
+            <th>Unit Price</th>
+            <th>Status</th>
+            <th>Date Added</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td>@item.ItemName</td>
+                <td>@item.Category</td>
+                <td>@item.Quantity</td>
+                <td>@item.Unit</td>
+                <td>₱@item.UnitPrice</td>
+                <td>@item.Status</td>
+                <td>@item.DateAdded.ToString("MMM dd, yyyy")</td>
+            </tr>
+        }
+    </tbody>
+</table>
