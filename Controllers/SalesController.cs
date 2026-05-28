@@ -4,6 +4,7 @@ using PrintTrack.Data;
 using PrintTrack.Models;
 using System.Security.Claims;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 
 namespace PrintTrack.Controllers
 {
@@ -121,7 +122,7 @@ namespace PrintTrack.Controllers
             try
             {
                 var items = _context.Inventory
-                    .Where(i => i.Status == "Active")
+                    .Where(i => i.Status == null || i.Status == "Active" || i.Status == "Low Stock")
                     .Select(i => new
                     {
                         i.ItemID,
@@ -148,8 +149,15 @@ namespace PrintTrack.Controllers
 
             try
             {
+                var normalized = term.Trim();
+
                 var items = _context.Inventory
-                    .Where(i => i.ItemName.Contains(term) && i.Status == "Active")
+                    .Where(i =>
+                        // match the term in the name (database-side LIKE)
+                        EF.Functions.Like(i.ItemName, $"%{normalized}%")
+                        // treat null as active and include Low Stock as searchable
+                        && (i.Status == null || i.Status == "Active" || i.Status == "Low Stock")
+                    )
                     .Select(i => new
                     {
                         i.ItemID,
