@@ -29,7 +29,8 @@ namespace PrintTrack.Controllers
                 RecentSales = _context.Sales
                                     .OrderByDescending(s => s.TransactionDate)
                                     .Take(10)
-                                    .Select(s => new {
+                                    .Select(s => new
+                                    {
                                         s.SaleID,
                                         s.TransactionDate,
                                         s.TotalAmount,
@@ -41,7 +42,7 @@ namespace PrintTrack.Controllers
 
             return View("~/Views/Admin/Dashboard.cshtml", dashboardData);
         }
-       
+
         public IActionResult Inventory()
         {
             return RedirectToAction("InventoryItems", "Inventory");
@@ -68,15 +69,15 @@ namespace PrintTrack.Controllers
                 querySales = querySales.Where(s => s.TransactionDate <= endOfDay);
             }
 
-            if(!startDate.HasValue && !endDate.HasValue)
+            if (!startDate.HasValue && !endDate.HasValue)
             {
                 ViewBag.Warning = "Please select a date range to filter the sales reports.";
             }
 
 
-                var salesReports = querySales
-                                   .OrderByDescending(s => s.TransactionDate)
-                                   .ToList();
+            var salesReports = querySales
+                               .OrderByDescending(s => s.TransactionDate)
+                               .ToList();
 
             ViewBag.StartDate = startDate;
             ViewBag.EndDate = endDate;
@@ -135,15 +136,78 @@ namespace PrintTrack.Controllers
                                    .OrderBy(i => i.ItemName)
                                    .ToList();
             var query = _context.Sales.AsQueryable();
-                       
+
 
             return View("~/Views/Admin/InventoryReports.cshtml", inventoryReports);
         }
 
-         public IActionResult UserManagement()
+        public IActionResult User_Management()
         {
-            return View("~/Views/Admin/UserManagement.cshtml");
+            var users = _context.Users.ToList();
+
+            return View("~/Views/Admin/User_Management/UserManagement.cshtml", users);
         }
 
+        //GET: Admin/CreateUser
+        public IActionResult CreateUser()
+        {
+            return View("~/Views/Admin/User_Management/CreateUser.cshtml");
+
+        }
+
+        //POST: Admin/CreateUser
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult CreateUser(User user)
+        {
+            if (ModelState.IsValid)
+            { 
+                user.password = BCrypt.Net.BCrypt.HashPassword(user.password);
+                _context.Users.Add(user);
+                _context.SaveChanges();
+                return RedirectToAction(nameof(User_Management));
+            }
+            return View("~/Views/Admin/User_Management/CreateUser.cshtml", user);
+        }
+        //GET: Admin/EditUser
+        [HttpGet]
+        public IActionResult EditUser(int id)
+        {
+            var user = _context.Users.Find(id);
+
+            if (user == null)
+            {
+                return NotFound();
+            }
+            return View("~/Views/Admin/User_Management/EditUser.cshtml", user);
+        }
+
+        //POST: Admin/EditUser
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult EditUser(User updateUser)
+        {
+            var existingUser = _context.Users.Find(updateUser.Id);
+
+            if (existingUser == null)
+            {
+                return NotFound();
+            }
+
+            existingUser.username = updateUser.username;
+            existingUser.user_email = updateUser.user_email;
+            existingUser.user_role = updateUser.user_role;
+
+            if (!string.IsNullOrEmpty(existingUser.password))
+            {
+                existingUser.password = BCrypt.Net.BCrypt.HashPassword(updateUser.password);
+            }
+
+            _context.SaveChanges();
+
+            return RedirectToAction(nameof(User_Management));
+        }
+
+       
     }
 }
