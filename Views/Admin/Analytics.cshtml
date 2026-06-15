@@ -1,5 +1,145 @@
-﻿@{
-	ViewData["Title"] = "Analytics";
+﻿@using System.Text.Json
+@{
+    ViewData["Title"] = "Analytics";
+
+    var salesTrend = ViewBag.SalesTrend;
+    var inventoryDistribution = ViewBag.InventoryDistribution;
 }
 
-<h2>Analytics</h2>
+<div class="container-fluid">
+
+    <h2 class="mb-4">Analytics Dashboard</h2>
+
+    <div class="row">
+
+        <!-- linechart -->
+        <div class="col-md-8 mb-4">
+            <div class="card shadow-sm p-3">
+                <h4>Sales Trend</h4>
+
+                <canvas id="salesChart"></canvas>
+            </div>
+        </div>
+
+        <!-- piechart -->
+        <div class="col-md-4 mb-4">
+            <div class="card shadow-sm p-3">
+                <h4>Inventory Categories</h4>
+
+                <canvas id="inventoryChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="row">
+
+        <!-- top selling list -->
+        <div class="col-md-6">
+            <div class="card shadow-sm p-3">
+                <h4>Top Selling Products</h4>
+
+                <table class="table table-bordered">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Item ID</th>
+                            <th>Total Sold</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var item in ViewBag.TopProducts)
+                        {
+                            <tr>
+                                <td>@item.ItemID</td>
+                                <td>@item.TotalSold</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- low stock list -->
+        <div class="col-md-6">
+            <div class="card shadow-sm p-3">
+                <h4>Low Stock Items</h4>
+
+                <table class="table table-bordered">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Item Name</th>
+                            <th>Quantity</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var item in ViewBag.LowStockItems)
+                        {
+                            <tr>
+                                <td>@item.ItemName</td>
+                                <td>@item.Quantity</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+@section Scripts {
+<script>
+    //sales label
+    const salesLabels = @Html.Raw(JsonSerializer.Serialize(((IEnumerable<dynamic>)ViewBag.SalesTrend).Select(x => x.Date.ToString("MMM dd"))));
+    const salesData = @Html.Raw(JsonSerializer.Serialize(((IEnumerable<dynamic>)ViewBag.SalesTrend).Select(x => x.TotalSales)));
+
+    //inventory label
+    const inventoryLabels = @Html.Raw(JsonSerializer.Serialize(((IEnumerable<dynamic>)ViewBag.InventoryDistribution).Select(x => x.Category)));
+    const inventoryData = @Html.Raw(JsonSerializer.Serialize(((IEnumerable<dynamic>)ViewBag.InventoryDistribution).Select(x => x.Count)));
+
+
+    if (typeof Chart === 'undefined') {
+        console.error('Chart.js is not loaded. Ensure the layout includes Chart.js.');
+    } else {
+        try {
+            const salesCanvas = document.getElementById('salesChart');
+            if (salesCanvas) {
+                new Chart(salesCanvas, {
+                    type: 'line',
+                    data: {
+                        labels: salesLabels,
+                        datasets: [{
+                            label: 'Sales',
+                            data: salesData,
+                            borderWidth: 2,
+                            tension: 0.3
+                        }]
+                    }
+                });
+            } else {
+                console.warn('salesChart canvas not found on this page.');
+            }
+
+            const inventoryCanvas = document.getElementById('inventoryChart');
+            if (inventoryCanvas) {
+                new Chart(inventoryCanvas, {
+                    type: 'pie',
+                    data: {
+                        labels: inventoryLabels,
+                        datasets: [{
+                            data: inventoryData
+                        }]
+                    }
+                });
+            } else {
+                console.warn('inventoryChart canvas not found on this page.');
+            }
+        } catch (err) {
+            console.error('Failed creating charts:', err);
+        }
+    }
+</script>
+}

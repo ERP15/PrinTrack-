@@ -50,6 +50,48 @@ namespace PrintTrack.Controllers
 
         public IActionResult Analytics()
         {
+          
+            var lowStockItems = _context.Inventory
+                .Where(i => i.Quantity <= i.ReorderLevel)
+                .ToList();
+
+            
+            var topProducts = _context.SalesDetails
+                .GroupBy(s => s.ItemID)
+                .Select(g => new
+                {
+                    ItemID = g.Key,
+                    TotalSold = g.Sum(x => x.Quantity)
+                })
+                .OrderByDescending(x => x.TotalSold)
+                .Take(5)
+                .ToList();
+
+            
+            var salesTrend = _context.Sales
+                .GroupBy(s => s.TransactionDate.Date)
+                .Select(g => new
+                {
+                    Date = g.Key,
+                    TotalSales = g.Sum(x => x.TotalAmount)
+                })
+                .OrderBy(x => x.Date)
+                .ToList();
+
+            
+            var inventoryDistribution = _context.Inventory
+                .GroupBy(i => i.Category)
+                .Select(g => new
+                {
+                    Category = g.Key,
+                    Count = g.Count()
+                })
+                .ToList();
+
+            ViewBag.LowStockItems = lowStockItems;
+            ViewBag.TopProducts = topProducts;
+            ViewBag.SalesTrend = salesTrend;
+            ViewBag.InventoryDistribution = inventoryDistribution;
             return View("~/Views/Admin/Analytics.cshtml");
         }
 
@@ -198,7 +240,8 @@ namespace PrintTrack.Controllers
             existingUser.user_email = updateUser.user_email;
             existingUser.user_role = updateUser.user_role;
 
-            if (!string.IsNullOrEmpty(existingUser.password))
+            // Only update password when a new password is provided
+            if (!string.IsNullOrWhiteSpace(updateUser.password))
             {
                 existingUser.password = BCrypt.Net.BCrypt.HashPassword(updateUser.password);
             }
