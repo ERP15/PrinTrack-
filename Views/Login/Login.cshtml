@@ -40,18 +40,8 @@
         <span asp-validation-for="password" class="text-danger"></span>
     </div>
 
-    <div class="form-group">
-        <label for="role">Login as</label>
-        <select id="role" name="role" required>
-            <option value="">-- Select Role --</option>
-            <option value="Admin">Administrator</option>
-            <option value="Staff">Staff</option>
-        </select>
-    </div>
-
-    <div class="form-checkbox">
-        <input type="checkbox" id="rememberMe" name="rememberMe" />
-        <label for="rememberMe">Remember me for 30 days</label>
+    <div class="form-footer">
+        <a asp-action="ForgotPassword" asp-controller="Login">Forgot password?</a>
     </div>
 
     <button type="submit" class="login-button" id="loginBtn">
@@ -72,9 +62,8 @@
         document.getElementById('loginForm').addEventListener('submit', function (e) {
             const username = document.getElementById('username').value.trim();
             const password = document.getElementById('password').value;
-            const role = document.getElementById('role').value;
 
-            if (!username || !password || !role) {
+            if (!username || !password) {
                 e.preventDefault();
                 showError('Please fill in all fields');
                 return;

@@ -16,5 +16,10 @@ namespace PrintTrack.Models
         public string password { get; set; } = null!;
         [Required]
         public string user_role { get; set; } = "user";
+
+        public string? passwordResetToken { get; set; }
+
+        public DateTime? passwordResetTokenExpiration { get; set; }
+
     }
 }

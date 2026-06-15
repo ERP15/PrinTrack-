@@ -223,24 +223,24 @@ function calculateGrandTotal() {
 }
 
 //filters data table and exports to pdf
-document.getElementById("exportPdfBtn")
-    .addEventListener("click", function () {
+const exportPdfBtn = document.getElementById("exportPdfBtn");
+if (exportPdfBtn) {
+    exportPdfBtn.addEventListener("click", function () {
 
         // get values from date inputs
-        const startDate =
-            document.getElementById("startDate").value;
-        const endDate =
-            document.getElementById("endDate").value;   
+        const startInput = document.getElementById("startDate");
+        const endInput = document.getElementById("endDate");
+
+        const startDate = startInput ? startInput.value : '';
+        const endDate = endInput ? endInput.value : '';
+
         let url = "/Admin/SalesReportPDF?";
         if (startDate) {
             url += `startDate=${startDate}&`;
         }
-
        
         if (endDate) {
             url += `endDate=${endDate}`;
         }
-
-        // redirect to pdf action
         window.location.href = url;
     });
