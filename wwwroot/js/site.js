@@ -25,15 +25,17 @@ function loadAllItems() {
         type: 'GET',
         dataType: 'json',
         success: function (data) {
-            if (data.error) {
+            console.log('Sales.GetAllItems response:', data);
+            if (data && data.error) {
                 console.error('Error loading items:', data.error);
                 return;
             }
-            allItems = data;
-            displayItems(data);
+            allItems = data || [];
+            displayItems(allItems);
         },
         error: function (xhr, status, error) {
             console.error('AJAX Error:', error);
+            console.error('Response:', xhr.responseText);
             alert('Error loading inventory items');
         }
     });
@@ -164,26 +166,39 @@ function setupEventHandlers() {
     });
 }
 
-// Display available items
+// Display available items (defensive field access for different JSON casings)
 function displayItems(items) {
-    const html = items.map(item => `
-        <tr>
-            <td>${item.itemName}</td>
-            <td>₱${parseFloat(item.unitPrice).toFixed(2)}</td>
-            <td>${item.quantity}</td>
-            <td>-</td>
-            <td>
-                <button class="btn btn-sm btn-primary addToCart" 
-                        data-id="${item.itemID}" 
-                        data-name="${item.itemName}" 
-                        data-price="${item.unitPrice}">
-                    Add to Cart
-                </button>
-            </td>
-        </tr>
-    `).join('');
+    if (!Array.isArray(items) || items.length === 0) {
+        $('#salesBody').html('<tr><td colspan="5" class="text-center">No items found</td></tr>');
+        return;
+    }
 
-    $('#salesBody').html(html || '<tr><td colspan="5" class="text-center">No items found</td></tr>');
+    const html = items.map(item => {
+        // handle PascalCase or camelCase JSON properties
+        const id = item.ItemID ?? item.itemId ?? item.itemID ?? item.id ?? '';
+        const name = item.ItemName ?? item.itemName ?? item.name ?? '';
+        const unitPrice = parseFloat(item.UnitPrice ?? item.unitPrice ?? item.price ?? 0) || 0;
+        const qty = item.Quantity ?? item.quantity ?? item.qty ?? 0;
+
+        return `
+            <tr>
+                <td>${name}</td>
+                <td>₱${unitPrice.toFixed(2)}</td>
+                <td>${qty}</td>
+                <td>-</td>
+                <td>
+                    <button class="btn btn-sm btn-primary addToCart" 
+                            data-id="${id}" 
+                            data-name="${name}" 
+                            data-price="${unitPrice}">
+                        Add to Cart
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+
+    $('#salesBody').html(html);
 }
 
 // Display items in cart
@@ -238,9 +253,10 @@ if (exportPdfBtn) {
         if (startDate) {
             url += `startDate=${startDate}&`;
         }
-       
+
         if (endDate) {
             url += `endDate=${endDate}`;
         }
         window.location.href = url;
     });
+}
