@@ -12,13 +12,20 @@ namespace PrintTrack.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<Models.SalesDetails>()
+             .HasOne<Models.Inventory>()
+             .WithMany()
+             .HasForeignKey(sd => sd.ItemID)
+             .OnDelete(DeleteBehavior.Cascade);
         }
 
         public DbSet<Models.User> Users  { get; set; }
         public DbSet<Models.Inventory> Inventory { get; set; }
-
+  
         public DbSet<Models.Sales> Sales { get; set; }
 
         public DbSet<Models.SalesDetails> SalesDetails { get; set; }
+        public DbSet<Models.Category> Categories { get; set; }
     }
 }

@@ -49,7 +49,6 @@
                     <th>Item Name</th>
                     <th>Category</th>
                     <th>Current Quantity</th>
-                    <th>Reorder Level</th>
                     <th>Unit Price</th>
                     <th>Action</th>
                 </tr>
@@ -63,7 +62,6 @@
                         <td>
                             <strong style="color: #ff6b6b;">@item.Quantity</strong>
                         </td>
-                        <td>@item.ReorderLevel</td>
                         <td>₱@item.UnitPrice.ToString("F2")</td>
                         <td>
                             <a asp-controller="Inventory" 
