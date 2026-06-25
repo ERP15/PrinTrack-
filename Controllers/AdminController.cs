@@ -172,7 +172,7 @@ namespace PrintTrack.Controllers
 
             if (!string.IsNullOrEmpty(category))
             {
-                queryInventory = queryInventory.Where(i => i.Category == category);
+                queryInventory = queryInventory.Where(i => i.Category != null && i.Category.CategoryName == category);
             }
             var inventoryReports = queryInventory
                                    .OrderBy(i => i.ItemName)

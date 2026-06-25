@@ -18,12 +18,16 @@ namespace PrintTrack.Controllers
 
         public async Task<IActionResult> InventoryItems()
         {
-            var items = await _context.Inventory.ToListAsync();
+            var items = await _context.Inventory
+                .Include(i => i.Category)
+                .ToListAsync();
             return View("~/Views/Admin/Inventory/InventoryItems.cshtml", items);
         }
 
+        //GET: Inventory/Create
         public IActionResult Create()
         {
+            ViewBag.Categories = _context.Categories.ToList();
             return View("~/Views/Admin/Inventory/Create.cshtml");
         }
 
@@ -34,8 +38,12 @@ namespace PrintTrack.Controllers
         {
             if (ModelState.IsValid)
             {
+
                 item.DateAdded = DateTime.Now;
-                item.Status ??= "Active";   // ensure non-null default
+                                
+                item.ReorderLevel = CalculateReorderLevel(item.Quantity);
+                item.Status = CalculateSTatus(item.Quantity, item.ReorderLevel);
+
                 _context.Inventory.Add(item);
                 await _context.SaveChangesAsync();
                 return RedirectToAction(nameof(InventoryItems));
@@ -47,7 +55,10 @@ namespace PrintTrack.Controllers
         //GET: Inventory/Edit
         public async Task<IActionResult> Edit(int id)
         {
-            var item = await _context.Inventory.FindAsync(id);
+            var item = await _context.Inventory
+                .Include(i => i.Category)
+                .FirstOrDefaultAsync(i => i.ItemID == id);
+    
             if (item == null)
             {
                 return NotFound();
@@ -68,7 +79,9 @@ namespace PrintTrack.Controllers
 
             if (ModelState.IsValid)
             {
-                _context.Update(item);
+              item.ReorderLevel = CalculateReorderLevel(item.Quantity);
+              item.Status = CalculateSTatus(item.Quantity, item.ReorderLevel);
+                _context.Inventory.Update(item);
                 await _context.SaveChangesAsync();
                 return RedirectToAction(nameof(InventoryItems));
             }
@@ -102,6 +115,29 @@ namespace PrintTrack.Controllers
             }
 
             return RedirectToAction(nameof(InventoryItems));
+        }
+
+
+        private int CalculateReorderLevel(int quantity)
+        {
+            return (int)Math.Ceiling(quantity * 0.20);
+        }
+
+        public string CalculateSTatus(int quantity, int reorderLevel)
+        {
+            if (quantity == 0)
+            {
+                return "Out of Stock";
+            }
+            else if (quantity <= reorderLevel)
+            {
+                return "Low Stock";
+            }
+            else
+            {
+                return "Active";
+            }
+
         }
     }
 }
