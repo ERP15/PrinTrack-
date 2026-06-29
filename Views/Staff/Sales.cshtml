@@ -32,9 +32,37 @@
                         </table>
                     </div>
 
+                    <!-- Payment Method Section -->
+                    <div class="row mt-4 mb-3" id="paymentMethodSection" style="display: none;">
+                        <div class="col-md-6">
+                            <label>Payment Method</label>
+                            <div class="btn-group w-100" role="group">
+                                <input type="radio" class="btn-check" name="paymentMethod" id="cashMethod" value="Cash" checked>
+                                <label class="btn btn-outline-success" for="cashMethod">Cash</label>
+
+                                <input type="radio" class="btn-check" name="paymentMethod" id="gcashMethod" value="GCash">
+                                <label class="btn btn-outline-primary" for="gcashMethod">GCash</label>
+
+                                <input type="radio" class="btn-check" name="paymentMethod" id="creditMethod" value="Credit">
+                                <label class="btn btn-outline-warning" for="creditMethod">Credit</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Credit Sales Fields (Hidden by default) -->
+                    <div id="creditFields" class="row mb-3" style="display: none;">
+                        <div class="col-md-6">
+                            <label>Client Name</label>
+                            <input type="text" id="clientName" class="form-control" placeholder="Enter client name" />
+                        </div>
+                        <div class="col-md-6">
+                            <label>Due Date</label>
+                            <input type="date" id="dueDate" class="form-control" />
+                        </div>
+                    </div>
+
                     <div class="row mt-4">
                         <div class="col-md-6">
-                            <h3>Total Amount: ₱<span id="totalAmount">0.00</span></h3>
                         </div>
                         <div class="col-md-6 text-end">
                             <button class="btn btn-success" id="saveTransaction">
@@ -42,6 +70,7 @@
                             </button>
                         </div>
                     </div>
+
 
                     @Html.AntiForgeryToken()
                 </div> <!-- /.card-body -->

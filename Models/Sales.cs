@@ -23,5 +23,15 @@ namespace PrintTrack.Models
         [StringLength(50, ErrorMessage = "Payment method cannot exceed 50 characters.")]
         public string PaymentMethod { get; set; }
 
+        //if payment method is "Credit", then ClientName and DueDate are required
+        public string? ClientName { get; set; }
+
+        public DateTime? DueDate { get; set; }
+
+        [StringLength(20)]
+        public string PaymentStatus { get; set; } = "Unpaid"; // Default to "Unpaid"
+
+        public ICollection<SalesDetails> SalesDetails { get; set; }
+
     }
 }

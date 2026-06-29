@@ -1,0 +1,71 @@
+﻿@model List<PrintTrack.Models.Sales>
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+
+    <style>
+        body {
+            font-family: Arial;
+            padding: 20px;
+        }
+
+        h2 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        table, th, td {
+            border: 1px solid black;
+        }
+
+        th {
+            background-color: #f2f2f2;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>Sales Report</h2>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Sale ID</th>
+                <th>Date</th>
+                <th>Total Amount</th>
+                <th>Processed By</th>
+                <th>Payment Method</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @foreach (var sale in Model)
+            {
+                <tr>
+                    <td>@sale.SaleID</td>
+                    <td>@sale.TransactionDate.ToString("MMM dd, yyyy hh:mm tt")</td>
+                    <td>₱@sale.TotalAmount</td>
+                    <td>@sale.ProcessedBy</td>
+                    <td>@sale.PaymentMethod</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+</body>
+</html>

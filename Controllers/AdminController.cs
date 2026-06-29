@@ -19,6 +19,23 @@ namespace PrintTrack.Controllers
         public IActionResult Dashboard()
         {
             var allInventory = _context.Inventory.ToList();
+            var today = DateTime.Now;
+            var thirtyDaysFromNow = today.AddDays(30);
+
+            // Get credit sales data
+            var creditSales = _context.Sales
+                .Where(s => s.PaymentMethod == "Credit")
+                .ToList();
+
+            var upcomingCollections = creditSales
+                .Where(s => s.DueDate > today && s.DueDate <= thirtyDaysFromNow && s.PaymentStatus != "Paid")
+                .OrderBy(s => s.DueDate)
+                .ToList();
+
+            var overdueCollections = creditSales
+                .Where(s => s.DueDate < today && s.PaymentStatus != "Paid")
+                .OrderBy(s => s.DueDate)
+                .ToList();
 
             var dashboardData = new
             {
@@ -37,7 +54,27 @@ namespace PrintTrack.Controllers
                                         PaymentMethod = s.PaymentMethod ?? "(unknown)",
                                         ProcessedBy = s.ProcessedBy
                                     }).ToList(),
-                LowStockList = allInventory.Where(i => (i.Status ?? "Active") == "Low Stock").Take(5).ToList()
+                LowStockList = allInventory.Where(i => (i.Status ?? "Active") == "Low Stock").Take(5).ToList(),
+                UpcomingCollections = upcomingCollections.Select(s => new
+                {
+                    s.SaleID,
+                    s.ClientName,
+                    s.TotalAmount,
+                    s.DueDate,
+                    DaysUntilDue = (s.DueDate - today)?.Days ?? 0,
+                    s.PaymentStatus
+                }).ToList(),
+                OverdueCollections = overdueCollections.Select(s => new
+                {
+                    s.SaleID,
+                    s.ClientName,
+                    s.TotalAmount,
+                    s.DueDate,
+                    DaysOverdue = (today - s.DueDate)?.Days ?? 0,
+                    s.PaymentStatus
+                }).ToList(),
+                TotalCreditSales = creditSales.Sum(s => s.TotalAmount),
+                TotalCollectedAmount = creditSales.Where(s => s.PaymentStatus == "Paid").Sum(s => s.TotalAmount)
             };
 
             return View("~/Views/Admin/Dashboard.cshtml", dashboardData);
@@ -189,6 +226,65 @@ namespace PrintTrack.Controllers
 
             return View("~/Views/Admin/User_Management/UserManagement.cshtml", users);
         }
+
+
+        public IActionResult CreditCollections(string tab = "unpaid")
+        {
+            var creditSales = _context.Sales
+                .Where(s => s.PaymentMethod == "Credit")
+                .OrderBy(s => s.DueDate)
+                .ToList()  // Execute query in database FIRST
+                .Select(s => new CreditSaleDto
+                {
+                    SaleID = s.SaleID,
+                    ClientName = s.ClientName,
+                    TotalAmount = s.TotalAmount,
+                    DueDate = s.DueDate,
+                    PaymentStatus = s.PaymentStatus,
+                    TransactionDate = s.TransactionDate,
+                    // Calculate days AFTER fetching from database
+                    DaysOverdue = s.DueDate.HasValue && s.DueDate.Value.Date < DateTime.Now.Date
+                        ? (int)(DateTime.Now.Date - s.DueDate.Value.Date).TotalDays
+                        : (int?)null,
+                    DaysUntilDue = s.DueDate.HasValue && s.DueDate.Value.Date > DateTime.Now.Date
+                        ? (int)(s.DueDate.Value.Date - DateTime.Now.Date).TotalDays
+                        : (int?)null
+                })
+                .ToList();
+
+            ViewBag.ActiveTab = tab;
+            return View("~/Views/Admin/CreditCollections.cshtml", creditSales);
+        }
+        [HttpPost]
+        public IActionResult UpdateCreditCollectionStatus(int SaleID, string status)
+        {
+            try 
+            { 
+                var sale = _context.Sales.Find(SaleID);
+                if (sale == null)
+                {
+                   return Json(new { success = false, message = "Sale not found." });
+                }
+
+                if (!new[] { "Paid", "Partial","Unpaid" }.Contains(status))
+                {
+                    return Json(new { success = false, message = "Invalid status value." });
+                }
+
+                sale.PaymentStatus = status ;
+                _context.SaveChanges();
+
+                return Json(new { success = true, message = $"Payment status updated to {status}." });
+            }
+
+            catch (Exception ex)
+            {
+                // Log the exception (ex) here if needed
+                return Json(new { success = false, message = "An error occurred while updating the payment status." });
+            }
+        }
+
+
 
         //GET: Admin/CreateUser
         public IActionResult CreateUser()

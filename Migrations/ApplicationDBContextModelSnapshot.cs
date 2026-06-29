@@ -31,7 +31,7 @@ namespace PrintTrack.Migrations
 
                     b.HasKey("CategoryID");
 
-                    b.ToTable("Categories");
+                    b.ToTable("Categories", (string)null);
                 });
 
             modelBuilder.Entity("PrintTrack.Models.Inventory", b =>
@@ -81,7 +81,7 @@ namespace PrintTrack.Migrations
 
                     b.HasIndex("CategoryID");
 
-                    b.ToTable("Inventory");
+                    b.ToTable("Inventory", (string)null);
                 });
 
             modelBuilder.Entity("PrintTrack.Models.Sales", b =>
@@ -106,7 +106,7 @@ namespace PrintTrack.Migrations
 
                     b.HasKey("SaleID");
 
-                    b.ToTable("Sales");
+                    b.ToTable("Sales", (string)null);
                 });
 
             modelBuilder.Entity("PrintTrack.Models.SalesDetails", b =>
@@ -134,7 +134,9 @@ namespace PrintTrack.Migrations
 
                     b.HasIndex("ItemID");
 
-                    b.ToTable("SalesDetails");
+                    b.HasIndex("SaleID");
+
+                    b.ToTable("SalesDetails", (string)null);
                 });
 
             modelBuilder.Entity("PrintTrack.Models.User", b =>
@@ -167,7 +169,7 @@ namespace PrintTrack.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", (string)null);
                 });
 
             modelBuilder.Entity("PrintTrack.Models.Inventory", b =>
@@ -183,11 +185,26 @@ namespace PrintTrack.Migrations
 
             modelBuilder.Entity("PrintTrack.Models.SalesDetails", b =>
                 {
-                    b.HasOne("PrintTrack.Models.Inventory", null)
+                    b.HasOne("PrintTrack.Models.Inventory", "Item")
                         .WithMany()
                         .HasForeignKey("ItemID")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("PrintTrack.Models.Sales", "Sale")
+                        .WithMany("SalesDetails")
+                        .HasForeignKey("SaleID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Sale");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.Sales", b =>
+                {
+                    b.Navigation("SalesDetails");
                 });
 #pragma warning restore 612, 618
         }

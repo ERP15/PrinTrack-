@@ -19,6 +19,8 @@ namespace PrintTrack.Models
 
         public decimal SubTotal { get; set; }
 
+        public Sales Sale { get; set; }
 
+        public Inventory Item { get; set; }
     }
 }

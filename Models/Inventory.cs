@@ -20,7 +20,6 @@ namespace PrintTrack.Models
 
         public string? Layer { get; set; }
 
-        //public string GSM { get; set; }
         public Category? Category { get; set; }
 
         [Required(ErrorMessage = "Quantity is required.")]

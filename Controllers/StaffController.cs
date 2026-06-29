@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using PrintTrack.Data;
 using PrintTrack.Models;
 using System.Diagnostics;
+using Rotativa.AspNetCore;
 
 namespace PrintTrack.Controllers
 {
@@ -9,23 +12,103 @@ namespace PrintTrack.Controllers
     public class StaffController : Controller
     {
         private readonly ILogger<StaffController> _logger;
+        private readonly ApplicationDBContext _context;
 
-        public StaffController(ILogger<StaffController> logger)
+        public StaffController(ILogger<StaffController> logger, ApplicationDBContext context)
         {
             _logger = logger;
+            _context = context;
         } 
         public IActionResult Sales()
         {
             return View("~/Views/Staff/Sales.cshtml");
         }
-        public IActionResult SalesReport()
+        public async Task<IActionResult> SalesReport(DateTime? startDate, DateTime? endDate)
         {
-            return View("~/Views/Staff/SalesReport.cshtml");
+            var querySales = _context.Sales.AsQueryable();
+
+            if(startDate.HasValue)
+            {
+                querySales = querySales.Where(s => s.TransactionDate >= startDate.Value);
+            }
+
+            if(endDate.HasValue)
+            {
+                querySales = querySales.Where(s => s.TransactionDate <= endDate.Value.AddDays(1).AddSeconds(-1));
+            }
+
+            var salesList = await querySales.OrderByDescending(s => s.TransactionDate).ToListAsync();
+
+            // Calculate statistics
+            var totalSales = salesList.Sum(s => s.TotalAmount);
+            var transactionCount = salesList.Count;
+            var averageSale = transactionCount > 0 ? totalSales / transactionCount : 0;
+            var todaysSales = salesList.Where(s => s.TransactionDate.Date == DateTime.Today).Sum(s => s.TotalAmount);
+
+            // Set ViewBag values - Overall Stats
+            ViewBag.TotalSales = totalSales.ToString("N2");
+            ViewBag.TransactionCount = transactionCount;
+            ViewBag.AverageSale = averageSale.ToString("N2");
+            ViewBag.TodaySales = todaysSales.ToString("N2");
+            ViewBag.StartDate = startDate;
+            ViewBag.EndDate = endDate;
+
+            return View("~/Views/Staff/SalesReport.cshtml", salesList);
         }
-        public IActionResult TransactionHistory()
+
+
+        public IActionResult StaffSalesReportPDF(DateTime? startDate, DateTime? endDate)
         {
-            return View("~/Views/Staff/TransactionHistory.cshtml");
+            var querySales = _context.Sales.AsQueryable();
+            if (startDate.HasValue)
+            {
+                querySales = querySales.Where(s => s.TransactionDate >= startDate.Value);
+            }
+            if (endDate.HasValue)
+            {
+                querySales = querySales.Where(s => s.TransactionDate <= endDate.Value.AddDays(1).AddSeconds(-1));
+            }
+
+            if (!startDate.HasValue && !endDate.HasValue)
+            {
+                ViewBag.Warning = "Please select a date range to filter the sales reports.";
+            }
+
+
+            var salesList = querySales.OrderByDescending(s => s.TransactionDate).ToList();
+
+            return new ViewAsPdf("~/Views/Staff/StaffSalesReportPDF.cshtml", salesList)
+            {
+                FileName = $"StaffSalesReport_{DateTime.Now:yyyyMMddHHmmss}.pdf",
+                PageSize = Rotativa.AspNetCore.Options.Size.A4,
+                PageOrientation = Rotativa.AspNetCore.Options.Orientation.Portrait,
+                PageMargins = new Rotativa.AspNetCore.Options.Margins(20, 20, 20, 20)
+            };
         }
+
+
+        public async Task<IActionResult> TransactionHistory()
+        {
+            var transcations = await _context.Sales
+                .OrderByDescending(s => s.TransactionDate)
+                .ToListAsync();
+
+            return View("~/Views/Staff/TransactionHistory.cshtml", transcations);
+        }
+
+        public async Task<IActionResult> TransactionDetails(int id)
+        {
+            var sale = await _context.Sales
+                .Include(s => s.SalesDetails)
+                .ThenInclude(sd => sd.Item)
+                .FirstOrDefaultAsync(s => s.SaleID == id);
+            if (sale == null)
+            {
+                return NotFound();
+            }
+            return View("~/Views/Staff/TransactionDetails.cshtml", sale);
+        }
+
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
