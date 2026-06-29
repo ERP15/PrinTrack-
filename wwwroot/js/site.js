@@ -16,6 +16,7 @@ let allItems = [];
 function initializeSales() {
     loadAllItems();
     setupEventHandlers();
+    setupPaymentMethodHandlers(); // NEW: Setup payment method toggle
 }
 
 // Load all inventory items from the server
@@ -39,6 +40,28 @@ function loadAllItems() {
             alert('Error loading inventory items');
         }
     });
+}
+
+// NEW: Setup payment method handlers
+function setupPaymentMethodHandlers() {
+    // Toggle credit fields visibility based on payment method
+    $('input[name="paymentMethod"]').on('change', function () {
+        const method = $(this).val();
+        if (method === 'Credit') {
+            $('#creditFields').slideDown();
+        } else {
+            $('#creditFields').slideUp();
+        }
+    });
+}
+
+// NEW: Toggle payment method section visibility
+function togglePaymentMethodSection() {
+    if (cartItems.length > 0) {
+        $('#paymentMethodSection').slideDown();
+    } else {
+        $('#paymentMethodSection').slideUp();
+    }
 }
 
 // Setup all event handlers for the sales module
@@ -70,16 +93,42 @@ function setupEventHandlers() {
         });
     });
 
-    // Save transaction
+    // MODIFIED: Save transaction with payment method support
     $(document).on('click', '#saveTransaction', function () {
         if (cartItems.length === 0) {
             alert('Please add items to cart');
             return;
         }
 
+        // Get payment method
+        const paymentMethod = $('input[name="paymentMethod"]:checked').val() || 'Cash';
         const grandTotal = calculateGrandTotal();
+        // Validate payment method specific fields
+        if (paymentMethod === 'Credit') {
+            const clientName = $('#clientName').val().trim();  // CHANGED: customerName → clientName
+            const dueDate = $('#dueDate').val();
 
-        // prepare cart payload
+            if (!clientName) {
+                alert('Please enter client name for credit sales');
+                return;
+            }
+
+            if (!dueDate) {
+                alert('Please select a due date for credit sales');
+                return;
+            }
+
+            const selectedDate = new Date(dueDate);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            if (selectedDate <= today) {
+                alert('Due date must be in the future');
+                return;
+            }
+        }
+
+        // Prepare cart payload
         const payloadCart = cartItems.map(i => ({
             ItemID: i.ItemID,
             Quantity: i.Quantity,
@@ -90,7 +139,19 @@ function setupEventHandlers() {
         // Get CSRF token from the page
         const token = $('input[name="__RequestVerificationToken"]').val();
 
-        
+        // MODIFIED: Include payment method and credit fields in payload
+        const saleRequest = {
+            GrandTotal: grandTotal,
+            PaymentMethod: paymentMethod,
+            CartItems: payloadCart
+        };
+
+        // Add credit fields if payment method is Credit
+        if (paymentMethod === 'Credit') {
+            saleRequest.ClientName = $('#clientName').val();  // CHANGED: CustomerName → ClientName
+            saleRequest.DueDate = $('#dueDate').val();
+        }
+
         $.ajax({
             url: '/Sales/SaveSale',
             type: 'POST',
@@ -98,7 +159,7 @@ function setupEventHandlers() {
             headers: {
                 'RequestVerificationToken': token
             },
-            data: JSON.stringify({ GrandTotal: grandTotal, CartItems: payloadCart }),
+            data: JSON.stringify(saleRequest),
             dataType: 'json',
             success: function (response) {
                 if (response.success) {
@@ -106,6 +167,12 @@ function setupEventHandlers() {
                     cartItems = [];
                     displayItems(allItems);
                     updateTotalAmount();
+                    // Reset form
+                    $('input[name="paymentMethod"]').prop('checked', false);
+                    $('#cashMethod').prop('checked', true);
+                    $('#creditFields').slideUp();
+                    $('#clientName').val('');  // Changed from customerName to clientName
+                    $('#dueDate').val('');
                 } else {
                     alert('Error: ' + response.message);
                 }
@@ -141,6 +208,7 @@ function setupEventHandlers() {
 
         displayCartItems();
         updateTotalAmount();
+        togglePaymentMethodSection(); // NEW: Toggle payment method section
     });
 
     // Remove from cart
@@ -149,6 +217,7 @@ function setupEventHandlers() {
         cartItems = cartItems.filter(i => i.ItemID !== itemId);
         displayCartItems();
         updateTotalAmount();
+        togglePaymentMethodSection(); // NEW: Toggle payment method section
     });
 
     // Update quantity
@@ -260,3 +329,82 @@ if (exportPdfBtn) {
         window.location.href = url;
     });
 }
+
+// Staff side: filters data table and exports to pdf
+const staffExportPdfBtn = document.getElementById("staffExportPdfBtn");
+if (staffExportPdfBtn) {
+    staffExportPdfBtn.addEventListener("click", function () {
+        // get values from date inputs
+        const startInput = document.getElementById("startDate");
+        const endInput = document.getElementById("endDate");
+
+        const startDate = startInput ? startInput.value : '';
+        const endDate = endInput ? endInput.value : '';
+
+        let url = "/Staff/StaffSalesReportPDF?";
+        if (startDate) {
+            url += `startDate=${startDate}&`;
+        }
+
+        if (endDate) {
+            url += `endDate=${endDate}`;
+        }
+        window.location.href = url;
+    });
+}
+
+
+// Credit Collections - Update Payment Status
+$(document).ready(function () {
+    $('.updateStatus').on('click', function (e) {
+        e.preventDefault();
+
+        const saleId = $(this).data('sale-id');
+        const newStatus = $(this).data('status');
+        const $button = $(this);
+
+        if (!saleId || !newStatus) {
+            alert('Invalid sale ID or status');
+            return;
+        }
+
+        // Show confirmation dialog
+        if (!confirm(`Are you sure you want to mark this sale as ${newStatus}?`)) {
+            return;
+        }
+
+        // Disable button to prevent double-click
+        $button.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i> Updating...');
+
+        // Send AJAX request
+        $.ajax({
+            url: '/Admin/UpdateCreditCollectionStatus',
+            type: 'POST',
+            dataType: 'json',
+            data: {
+                saleId: saleId,
+                status: newStatus
+            },
+            headers: {
+                'X-CSRF-TOKEN': $('input[name="__RequestVerificationToken"]').val()
+            },
+            success: function (response) {
+                if (response.success) {
+                    // Show success message
+                    alert(response.message);
+
+                    // Reload the page to reflect changes
+                    location.reload();
+                } else {
+                    alert('Error: ' + response.message);
+                    $button.prop('disabled', false).html('<i class="fa-solid fa-' + (newStatus === 'Partial' ? 'hourglass-half' : 'check') + '"></i> ' + newStatus);
+                }
+            },
+            error: function (xhr, status, error) {
+                console.error('AJAX Error:', error);
+                alert('An error occurred while updating the status.');
+                $button.prop('disabled', false).html('<i class="fa-solid fa-' + (newStatus === 'Partial' ? 'hourglass-half' : 'check') + '"></i> ' + newStatus);
+            }
+        });
+    });
+});

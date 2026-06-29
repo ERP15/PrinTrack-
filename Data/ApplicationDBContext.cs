@@ -14,9 +14,15 @@ namespace PrintTrack.Data
             base.OnModelCreating(modelBuilder);
 
             modelBuilder.Entity<Models.SalesDetails>()
-             .HasOne<Models.Inventory>()
+             .HasOne(sd => sd.Item)
              .WithMany()
              .HasForeignKey(sd => sd.ItemID)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<Models.SalesDetails>()
+             .HasOne(sd => sd.Sale)
+             .WithMany(s => s.SalesDetails)
+             .HasForeignKey(sd => sd.SaleID)
              .OnDelete(DeleteBehavior.Cascade);
         }
 

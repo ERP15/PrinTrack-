@@ -38,6 +38,7 @@ namespace PrintTrack.Controllers
             {
                 var grandTotal = request?.GrandTotal ?? 0m;
                 var cartItems = request?.CartItems ?? new List<SalesDetails>();
+                var paymentMethod = request?.PaymentMethod ?? "Cash"; 
 
                 // Validate grand total
                 if (grandTotal <= 0)
@@ -73,8 +74,26 @@ namespace PrintTrack.Controllers
                     TransactionDate = DateTime.Now,
                     TotalAmount = grandTotal,
                     ProcessedBy = userId,
-                    PaymentMethod = "Cash",
+                    PaymentMethod = paymentMethod,
+                    PaymentStatus = paymentMethod == "Credit" ? "Unpaid" : "Paid"
                 };
+
+                // If credit sale, add client name and due date
+                if (paymentMethod == "Credit")
+                {
+                    if (string.IsNullOrWhiteSpace(request?.ClientName))
+                    {
+                        return Json(new { success = false, message = "Client name is required for credit sales" });
+                    }
+
+                    if (request.DueDate == null || request.DueDate <= DateTime.Now)
+                    {
+                        return Json(new { success = false, message = "Due date must be in the future" });
+                    }
+
+                    sale.ClientName = request.ClientName;  // Changed from CustomerName to ClientName
+                    sale.DueDate = request.DueDate;
+                }
 
                 _context.Sales.Add(sale);
                 _context.SaveChanges();
@@ -92,7 +111,6 @@ namespace PrintTrack.Controllers
                     {
                         inventoryItem.Quantity -= item.Quantity;
 
-                        // ensure status is not null and update to Low Stock if needed
                         inventoryItem.Status ??= "Active";
                         if (inventoryItem.Quantity <= inventoryItem.ReorderLevel)
                         {
@@ -109,9 +127,7 @@ namespace PrintTrack.Controllers
             catch (Exception ex)
             {
                 transaction.Rollback();
-                // Log inner exception message for debugging
                 var inner = ex.InnerException?.Message ?? ex.Message;
-
                 return Json(new { success = false, message = $"Error: {inner}" });
             }
         }
