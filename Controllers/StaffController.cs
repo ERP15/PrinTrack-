@@ -25,9 +25,14 @@ namespace PrintTrack.Controllers
         }
         public async Task<IActionResult> SalesReport(DateTime? startDate, DateTime? endDate)
         {
-            var querySales = _context.Sales.AsQueryable();
+            var querySales = _context.Sales
+                .Include(s => s.SalesDetails)
+                .ThenInclude(sd => sd.Item)
+                .ThenInclude(i => i.Category)
+                .Include(s => s.ProcessedByUser)
+                .AsQueryable();
 
-            if(startDate.HasValue)
+            if (startDate.HasValue)
             {
                 querySales = querySales.Where(s => s.TransactionDate >= startDate.Value);
             }
@@ -59,7 +64,12 @@ namespace PrintTrack.Controllers
 
         public IActionResult StaffSalesReportPDF(DateTime? startDate, DateTime? endDate)
         {
-            var querySales = _context.Sales.AsQueryable();
+            var querySales = _context.Sales
+                .Include(s => s.SalesDetails)
+                .ThenInclude(sd => sd.Item)
+                .ThenInclude(i => i.Category)
+                .Include(s => s.ProcessedByUser)
+                .AsQueryable();
             if (startDate.HasValue)
             {
                 querySales = querySales.Where(s => s.TransactionDate >= startDate.Value);
@@ -77,7 +87,14 @@ namespace PrintTrack.Controllers
 
             var salesList = querySales.OrderByDescending(s => s.TransactionDate).ToList();
 
-            return new ViewAsPdf("~/Views/Staff/StaffSalesReportPDF.cshtml", salesList)
+            var viewModel = new SalesReportViewModel
+            {
+                Sales = salesList,
+                StartDate = startDate,
+                EndDate = endDate
+            };
+
+            return new ViewAsPdf("~/Views/Staff/StaffSalesReportPDF.cshtml", viewModel)
             {
                 FileName = $"StaffSalesReport_{DateTime.Now:yyyyMMddHHmmss}.pdf",
                 PageSize = Rotativa.AspNetCore.Options.Size.A4,

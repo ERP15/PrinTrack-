@@ -29,17 +29,22 @@
                                 <option value="">All</option>
                                 <option value="Paper">Paper</option>
                                 <option value="Receipt">Receipt</option>
+                                <option value="Carbonless Paper">Carbonless Paper</option>
+                                <option value="Bond Paper">Bond Paper</option>
                             </select>
                         </div>
 
                         <div class="col-md-4 d-flex align-items-end">
-                            <button type="submit" class="btn btn-primary w-100">Filter</button>
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="fa-solid fa-filter me-1"></i>
+                                Filter
+                                </button>
                         </div>
                     </form>
 
                     <div class="table-responsive">
                         <table class="table table-bordered table-striped mb-0">
-                            <thead class="table-dark">
+                            <thead class="table-white">
                                 <tr>
                                     <th>Item Name</th>
                                     <th>Category</th>
@@ -56,7 +61,7 @@
                                 {
                                     <tr>
                                         <td>@item.ItemName</td>
-                                        <td>@item.Category</td>
+                                        <td>@item.Category?.CategoryName</td>
                                         <td>@item.Quantity</td>
                                         <td>@item.Unit</td>
                                         <td>₱@item.UnitPrice</td>

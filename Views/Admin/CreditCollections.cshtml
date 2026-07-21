@@ -1,5 +1,6 @@
 ﻿@model List<CreditSaleDto>
 @{
+    ViewData["Title"] = "Credit Collections";
     string activeTab = ViewBag.ActiveTab ?? "unpaid";
     var overdueItems = Model.Where(x => x.DaysOverdue.HasValue && x.DaysOverdue.Value > 0).ToList();
     var upcomingItems = Model.Where(x => x.DaysUntilDue.HasValue && x.DaysUntilDue.Value > 0).ToList();

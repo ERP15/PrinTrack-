@@ -10,6 +10,8 @@ namespace PrintTrack.Models
         public int SaleID { get; set; }
 
         [Required(ErrorMessage = "Transaction date is required.")]
+
+
         public DateTime TransactionDate { get; set; }
 
         [Required(ErrorMessage = "Total amount is required.")]
@@ -18,6 +20,8 @@ namespace PrintTrack.Models
 
         [Required(ErrorMessage = "Processed by is required.")]
         public int ProcessedBy { get; set; }
+
+        public User? ProcessedByUser { get; set; }
 
         [Required(ErrorMessage = "Payment method is required.")]
         [StringLength(50, ErrorMessage = "Payment method cannot exceed 50 characters.")]

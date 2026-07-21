@@ -34,7 +34,7 @@
                    required
                    autocomplete="current-password" />
             <button type="button" class="password-toggle" id="passwordToggle" title="Toggle password visibility">
-                <span class="eye-icon">👁️</span>
+                <i class="fas fa-eye-slash"></i>
             </button>
         </div>
         <span asp-validation-for="password" class="text-danger"></span>
@@ -101,15 +101,20 @@
             document.getElementById('errorMessage').classList.add('hidden');
         });
 
-        const passwordToggle = document.getElementById('passwordToggle');
-        const passwordInput = document.getElementById('password');
-        const eyeIcon = document.querySelector('.eye-icon');
-
-        passwordToggle.addEventListener('click', function (e) {
+        document.getElementById('passwordToggle').addEventListener('click', function (e) {
             e.preventDefault();
-            const isPassword = passwordInput.type === 'password';
-            passwordInput.type = isPassword ? 'text' : 'password';
-            eyeIcon.textContent = isPassword ? '👁️‍🗨️' : '👁️';
+            const passwordInput = document.getElementById('password');
+            const icon = this.querySelector('i');
+            
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            } else {
+                passwordInput.type = 'password';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            }
         });
     </script>
 }
