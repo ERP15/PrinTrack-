@@ -3,8 +3,8 @@
     dynamic data = Model;
 }
 
-<h2>Admin Dashboard</h2>
-<p>Welcome, @User.Identity?.Name!</p>
+<h2 class="fw-bold">Admin Dashboard</h2>
+<p class="fw-bold">Welcome, @User.Identity?.Name!</p>
 
 <!-- Quick Stats Row -->
 <div class="row mt-4">
@@ -210,14 +210,13 @@
         <div class="card-body">
             <div class="table-responsive">
                 <table class="table table-hover align-middle">
-                    <thead class="table-dark">
+                    <thead class="table-white">
                         <tr>
                             <th>Sale ID</th>
                             <th>Date</th>
                             <th>Total Amount</th>
                             <th>Payment Method</th>
                             <th>Processed By</th>
-                            <th>Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -241,12 +240,7 @@
                                         <span class="badge bg-secondary">@transaction.PaymentMethod</span>
                                     }
                                 </td>
-                                <td>@transaction.ProcessedBy</td>
-                                <td>
-                                    <a href="/Staff/TransactionDetails/@transaction.SaleID" class="btn btn-sm btn-primary">
-                                        <i class="fa-solid fa-eye"></i>
-                                    </a>
-                                </td>
+                                <td>@transaction.ProcessedByUsername</td>
                             </tr>
                         }
                     </tbody>

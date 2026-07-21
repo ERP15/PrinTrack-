@@ -31,7 +31,7 @@ namespace PrintTrack.Migrations
 
                     b.HasKey("CategoryID");
 
-                    b.ToTable("Categories", (string)null);
+                    b.ToTable("Categories");
                 });
 
             modelBuilder.Entity("PrintTrack.Models.Inventory", b =>
@@ -81,7 +81,7 @@ namespace PrintTrack.Migrations
 
                     b.HasIndex("CategoryID");
 
-                    b.ToTable("Inventory", (string)null);
+                    b.ToTable("Inventory");
                 });
 
             modelBuilder.Entity("PrintTrack.Models.Sales", b =>
@@ -90,10 +90,21 @@ namespace PrintTrack.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<string>("ClientName")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("PaymentMethod")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)");
+
+                    b.Property<string>("PaymentStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
 
                     b.Property<int>("ProcessedBy")
                         .HasColumnType("int");
@@ -106,7 +117,9 @@ namespace PrintTrack.Migrations
 
                     b.HasKey("SaleID");
 
-                    b.ToTable("Sales", (string)null);
+                    b.HasIndex("ProcessedBy");
+
+                    b.ToTable("Sales");
                 });
 
             modelBuilder.Entity("PrintTrack.Models.SalesDetails", b =>
@@ -136,7 +149,7 @@ namespace PrintTrack.Migrations
 
                     b.HasIndex("SaleID");
 
-                    b.ToTable("SalesDetails", (string)null);
+                    b.ToTable("SalesDetails");
                 });
 
             modelBuilder.Entity("PrintTrack.Models.User", b =>
@@ -169,7 +182,7 @@ namespace PrintTrack.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Users", (string)null);
+                    b.ToTable("Users");
                 });
 
             modelBuilder.Entity("PrintTrack.Models.Inventory", b =>
@@ -181,6 +194,17 @@ namespace PrintTrack.Migrations
                         .IsRequired();
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.Sales", b =>
+                {
+                    b.HasOne("PrintTrack.Models.User", "ProcessedByUser")
+                        .WithMany()
+                        .HasForeignKey("ProcessedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ProcessedByUser");
                 });
 
             modelBuilder.Entity("PrintTrack.Models.SalesDetails", b =>

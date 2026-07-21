@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.EntityFrameworkCore;
 using PrintTrack.Data;
 using PrintTrack.Models;
 using Rotativa.AspNetCore;
@@ -44,6 +45,7 @@ namespace PrintTrack.Controllers
                 LowStockItems = allInventory.Count(i => (i.Status ?? "Active") == "Low Stock"),
                 ActiveItems = allInventory.Count(i => (i.Status ?? "Active") == "Active"),
                 RecentSales = _context.Sales
+                                    .Include(s => s.ProcessedByUser)
                                     .OrderByDescending(s => s.TransactionDate)
                                     .Take(10)
                                     .Select(s => new
@@ -52,7 +54,7 @@ namespace PrintTrack.Controllers
                                         s.TransactionDate,
                                         s.TotalAmount,
                                         PaymentMethod = s.PaymentMethod ?? "(unknown)",
-                                        ProcessedBy = s.ProcessedBy
+                                        ProcessedByUsername = s.ProcessedByUser.username ?? "Unknown"
                                     }).ToList(),
                 LowStockList = allInventory.Where(i => (i.Status ?? "Active") == "Low Stock").Take(5).ToList(),
                 UpcomingCollections = upcomingCollections.Select(s => new
@@ -135,7 +137,12 @@ namespace PrintTrack.Controllers
         public IActionResult SalesReports(DateTime? startDate, DateTime? endDate)
         {
 
-            var querySales = _context.Sales.AsQueryable();
+            var querySales = _context.Sales
+                .Include(s => s.SalesDetails)
+                .ThenInclude(sd => sd.Item)
+                .ThenInclude(i => i.Category)
+                .Include(s => s.ProcessedByUser)
+                .AsQueryable();
 
             if (startDate.HasValue)
             {
@@ -165,9 +172,12 @@ namespace PrintTrack.Controllers
 
         public IActionResult SalesReportPDF(DateTime? startDate, DateTime? endDate)
         {
-
-            var querySalesPDF = _context.Sales.AsQueryable();
-
+            var querySalesPDF = _context.Sales
+                .Include(s => s.SalesDetails)
+                .ThenInclude(sd => sd.Item)
+                .ThenInclude(i => i.Category)
+                .Include(s => s.ProcessedByUser)
+                .AsQueryable();
 
             if (startDate.HasValue)
             {
@@ -189,7 +199,14 @@ namespace PrintTrack.Controllers
                 .OrderByDescending(s => s.TransactionDate)
                 .ToList();
 
-            return new Rotativa.AspNetCore.ViewAsPdf("~/Views/Admin/SalesReportPDF.cshtml", salesReports)
+            var viewModel = new SalesReportViewModel
+            {
+                Sales = salesReports,
+                StartDate = startDate,
+                EndDate = endDate
+            };
+
+            return new Rotativa.AspNetCore.ViewAsPdf("~/Views/Admin/SalesReportPDF.cshtml", viewModel)
             {
                 FileName = $"SalesReport_{DateTime.Now:yyyyMMdd}.pdf",
                 PageSize = Rotativa.AspNetCore.Options.Size.A4,
@@ -200,7 +217,9 @@ namespace PrintTrack.Controllers
 
         public IActionResult InventoryReports(string status, string category)
         {
-            var queryInventory = _context.Inventory.AsQueryable();
+            var queryInventory = _context.Inventory
+                .Include(i => i.Category)
+                .AsQueryable();
 
             if (!string.IsNullOrEmpty(status))
             {
@@ -277,7 +296,7 @@ namespace PrintTrack.Controllers
                 return Json(new { success = true, message = $"Payment status updated to {status}." });
             }
 
-            catch (Exception ex)
+            catch 
             {
                 // Log the exception (ex) here if needed
                 return Json(new { success = false, message = "An error occurred while updating the payment status." });

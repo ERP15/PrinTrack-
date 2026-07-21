@@ -11,8 +11,8 @@ using PrintTrack.Data;
 namespace PrintTrack.Migrations
 {
     [DbContext(typeof(ApplicationDBContext))]
-    [Migration("20260616112646_AddCategoryTable")]
-    partial class AddCategoryTable
+    [Migration("20260630114739_AddCategoryTable_Existing")]
+    partial class AddCategoryTable_Existing
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -93,10 +93,21 @@ namespace PrintTrack.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<string>("ClientName")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("PaymentMethod")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("varchar(50)");
+
+                    b.Property<string>("PaymentStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
 
                     b.Property<int>("ProcessedBy")
                         .HasColumnType("int");
@@ -108,6 +119,8 @@ namespace PrintTrack.Migrations
                         .HasColumnType("datetime(6)");
 
                     b.HasKey("SaleID");
+
+                    b.HasIndex("ProcessedBy");
 
                     b.ToTable("Sales");
                 });
@@ -134,6 +147,10 @@ namespace PrintTrack.Migrations
                         .HasColumnType("decimal(65,30)");
 
                     b.HasKey("SalesDetailID");
+
+                    b.HasIndex("ItemID");
+
+                    b.HasIndex("SaleID");
 
                     b.ToTable("SalesDetails");
                 });
@@ -180,6 +197,41 @@ namespace PrintTrack.Migrations
                         .IsRequired();
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.Sales", b =>
+                {
+                    b.HasOne("PrintTrack.Models.User", "ProcessedByUser")
+                        .WithMany()
+                        .HasForeignKey("ProcessedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ProcessedByUser");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.SalesDetails", b =>
+                {
+                    b.HasOne("PrintTrack.Models.Inventory", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PrintTrack.Models.Sales", "Sale")
+                        .WithMany("SalesDetails")
+                        .HasForeignKey("SaleID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Sale");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.Sales", b =>
+                {
+                    b.Navigation("SalesDetails");
                 });
 #pragma warning restore 612, 618
         }

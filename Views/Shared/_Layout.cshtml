@@ -4,135 +4,142 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - PrintTrack</title>
+    <link rel="icon" type="image/x-icon" href="~/PrinTrack.ico" asp-append-version="true" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/PrintTrack.styles.css" asp-append-version="true" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
-    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 </head>
+
 <body class="site-layout">
     <div class="wrapper">
-        <!-- Sidebar -->
+        <!--Sidebar-->
         <aside id="sidebar">
-            <div class="h-100">
-                <div class="sidebar-logo">
-                    <a>PrintTrack</a>
+            <div class="sidebar-logo">
+                <div class="logo-icon">
+                    <img src="~/Images/PrinTrack.png" alt="PrintWeaver Logo" class="branding-logo" />
                 </div>
-                <!-- Sidebar navigation -->
+                <div class="logo-text">
+                    <h4>PrintTrack</h4>
+                </div>
+            </div>
+
+            <ul class="sidebar-nav">
                 @if (User.IsInRole("Admin"))
                 {
-                    <ul class="sidebar-nav">
-                        <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Dashboard"> 
-                                <i class="fa-solid fa-gauge pe-2"></i>
-                                Dashboard
-                            </a>
-                        </li>
-                    </ul>
-
-                    <ul class="sidebar-nav">
-                        <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Inventory" asp-action="InventoryItems">
-                                <i class="fa-solid fa-boxes-stacked pe-2"></i>
-                                Inventory
-                            </a>
-                        </li>
-                    </ul>
-                    <ul class="sidebar-nav">
-                        <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="Analytics">
-                                <i class="fa-solid fa-chart-line pe-2"></i>
-                                Analytics
-                            </a>
-                        </li>
-                    </ul>
-                    <ul class="sidebar-nav">
-                        <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="InventoryReports">
-                                <i class="fa-solid fa-file-lines pe-2"></i>
-                                Inventory Reports
-                            </a>
-                        </li>
-                    </ul>
-                    <ul class="sidebar-nav">
-                        <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="SalesReports">
-                                <i class="fa-solid fa-receipt pe-2"></i>
-                                Sales Reports
-                            </a>
-                        </li>
-                    </ul>
-                    <ul class="sidebar-nav">
-                        <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="User_Management">
-                                <i class="fa-solid fa-users pe-2"></i>
-                                User Management
-                            </a>
-                        </li>
-                    </ul>
-                    <ul class="sidebar-nav ">
-                        <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Admin" asp-action="CreditCollections">
-                                <i class="fa-solid fa-credit-card"></i>
-                                <span>Credit Collections</span>
-                            </a>
-                        </li>
-                    </ul>
-
+                    <li>
+                        <a asp-controller="Admin" asp-action="Dashboard" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "Dashboard" ? "active" : "")">
+                            <i class="fa-solid fa-gauge-high"></i>
+                            <span>Dashboard</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a asp-controller="Inventory" asp-action="InventoryItems" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "InventoryItems" ? "active" : "")">
+                            <i class="fa-solid fa-boxes-stacked"></i>
+                            <span>Inventory</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a asp-controller="Admin" asp-action="Analytics" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "Analytics" ? "active" : "")">
+                            <i class="fa-solid fa-chart-line"></i>
+                            <span>Analytics</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a asp-controller="Admin" asp-action="InventoryReports" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "InventoryReports" ? "active" : "")">
+                            <i class="fa-solid fa-file-lines"></i>
+                            <span>Inventory Reports</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a asp-controller="Admin" asp-action="SalesReports" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "SalesReports" ? "active" : "")">
+                            <i class="fa-solid fa-receipt"></i>
+                            <span>Sales Reports</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a asp-controller="Admin" asp-action="User_Management" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "User_Management" ? "active" : "")">
+                            <i class="fa-solid fa-users"></i>
+                            <span>User Management</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a asp-controller="Admin" asp-action="CreditCollections" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "CreditCollections" ? "active" : "")">
+                            <i class="fa-solid fa-credit-card"></i>
+                            <span>Credit Collections</span>
+                        </a>
+                    </li>
                 }
+
                 @if (User.IsInRole("Staff"))
                 {
-                    <ul class="sidebar-nav">
-                        <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Staff" asp-action="Sales"> 
-                                <i class="fa-solid fa-cash-register pe-2"></i>
-                                Sales
-                            </a>
-                        </li>
-                    </ul>
-                    <ul class="sidebar-nav">
-                        <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Staff" asp-action="SalesReport">
-                                <i class="fa-solid fa-file-invoice-dollar pe-2"></i>
-                               Sale Reports
-                            </a>
-                        </li>
-                    </ul>
-                    <ul class="sidebar-nav">
-                        <li class="sidebar-header">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Staff" asp-action="TransactionHistory">
-                                <i class="fa-solid fa-clock-rotate-left pe-2"></i>
-                                Transaction <br /> History
-                            </a>
-                        </li>
-                    </ul>
-				}
+                    <li>
+                        <a asp-controller="Staff" asp-action="Sales" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "Sales" ? "active" : "")">
+                            <i class="fa-solid fa-cash-register"></i>
+                            <span>Sales</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a asp-controller="Staff" asp-action="SalesReport" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "SalesReport" ? "active" : "")">
+                            <i class="fa-solid fa-file-invoice-dollar"></i>
+                            <span>Sales Reports</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a asp-controller="Staff" asp-action="TransactionHistory" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "TransactionHistory" ? "active" : "")">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                            <span>Transaction History</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+
+            <div class="sidebar-footer">
+                <div class="user-role">
+                    <i class="fa-solid fa-circle-check text-success"></i>
+                    @if (User.IsInRole("Admin"))
+                    {
+                        <span>Administrator</span>
+                    }
+                    else if (User.IsInRole("Staff"))
+                    {
+                        <span>Staff Account</span>
+                    }
+                </div>
+                <small>PrintTrack (Prototype Version)</small>
             </div>
         </aside>
 
-		<!-- Main Content -->
-        <div class="main"> 
-            <nav class="navbar navbar-expand px-3 border-bottom">
-                <button class="btn" type="button">
-                    <span class="navbar-toggler-icon"></span>
+        <!--Main-->
+        <div class="main">
+            <nav class="navbar navbar-expand-lg">
+                <button class="btn sidebar-toggle" type="button">
+                    <i class="fa-solid fa-bars"></i>
                 </button>
+                <div class="navbar-title ms-3">
+                    <h5 class="mb-0">@ViewData["Title"]</h5>
+                </div>
                 <div class="ms-auto d-flex align-items-center">
                     <form asp-controller="Login" asp-action="Logout" method="post">
-                        <button type="submit" class="btn btn-danger">Logout</button>
+                        <button type="submit" class="btn btn-danger logout-btn">
+                            <i class="fa-solid fa-right-from-bracket me-2"></i>
+                            Logout
+                        </button>
                     </form>
                 </div>
             </nav>
-            <main role="main" class="p-3">
+
+            <main class="content">
                 @RenderBody()
             </main>
         </div>
     </div>
 
-
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
+
 </html>

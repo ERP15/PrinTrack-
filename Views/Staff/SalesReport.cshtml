@@ -94,8 +94,8 @@
                     <div class="d-flex justify-content-between">
                         <div>
                             <small class="text-muted">Cash Sales</small>
-                            <h3 class="text-info">₱@ViewBag.CashSales</h3>
-                            <small class="text-muted">@ViewBag.CashTransactions transactions</small>
+                            @* <h3 class="text-info">₱@ViewBag.CashSales</h3> *@ <h3>₱0.00</h3>
+                            <small class="text-muted">@ViewBag.CashTransactions</small>
                         </div>
                         <div class="rounded-circle bg-info bg-opacity-10 p-3">
                             <i class="fa-solid fa-money-bill text-info fa-lg"></i>
@@ -110,8 +110,8 @@
                     <div class="d-flex justify-content-between">
                         <div>
                             <small class="text-muted">GCash Sales</small>
-                            <h3 class="text-primary">₱@ViewBag.GCashSales</h3>
-                            <small class="text-muted">@ViewBag.GCashTransactions transactions</small>
+                            @* <h3 class="text-primary">₱@ViewBag.GCashSales</h3> *@ <h3>₱0.00</h3>
+                            <small class="text-muted">@ViewBag.GCashTransactions</small>
                         </div>
                         <div class="rounded-circle bg-primary bg-opacity-10 p-3">
                             <i class="fa-solid fa-mobile text-primary fa-lg"></i>
@@ -126,8 +126,8 @@
                     <div class="d-flex justify-content-between">
                         <div>
                             <small class="text-muted">Credit Sales</small>
-                            <h3 class="text-warning">₱@ViewBag.CreditSales</h3>
-                            <small class="text-muted">@ViewBag.CreditTransactions transactions</small>
+                            @* <h3 class="text-warning">₱@ViewBag.CreditSales</h3> *@ <h3>₱0.00</h3>
+                            <small class="text-muted">@ViewBag.CreditTransactions</small>
                         </div>
                         <div class="rounded-circle bg-warning bg-opacity-10 p-3">
                             <i class="fa-solid fa-credit-card text-warning fa-lg"></i>
@@ -185,7 +185,7 @@
 
     <!-- Sales Table -->
     <div class="card shadow-sm border-0">
-        <div class="card-header bg-success text-white">
+        <div class="card-header bg-success text-dark">
             <h5 class="mb-0">
                 <i class="fa-solid fa-table"></i>
                 Sales Transactions
@@ -199,6 +199,8 @@
                         <thead>
                             <tr>
                                 <th>Sale ID</th>
+                                <th>Item Name</th>
+                                <th>Category</th>
                                 <th>Date</th>
                                 <th>Total</th>
                                 <th>Payment Method</th>
@@ -211,42 +213,47 @@
                         <tbody>
                             @foreach (var sale in Model)
                             {
-                                <tr>
-                                    <td>#@sale.SaleID</td>
-                                    <td>@sale.TransactionDate.ToString("MMM dd, yyyy HH:mm")</td>
-                                    <td>₱@sale.TotalAmount.ToString("N2")</td>
-                                    <td>
-                                        @if (sale.PaymentMethod == "Cash")
-                                        {
-                                            <span class="badge bg-info">Cash</span>
-                                        }
-                                        else if (sale.PaymentMethod == "GCash")
-                                        {
-                                            <span class="badge bg-primary">GCash</span>
-                                        }
-                                        else if (sale.PaymentMethod == "Credit")
-                                        {
-                                            <span class="badge bg-warning">Credit</span>
-                                        }
-                                    </td>
-                                    <td>@(sale.ClientName ?? "-")</td>
-                                    <td>@(sale.DueDate?.ToString("MMM dd, yyyy") ?? "-")</td>
-                                    <td>
-                                        @if (sale.PaymentStatus == "Paid")
-                                        {
-                                            <span class="badge bg-success">Paid</span>
-                                        }
-                                        else if (sale.PaymentStatus == "Partial")
-                                        {
-                                            <span class="badge bg-warning">Partial</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge bg-danger">Unpaid</span>
-                                        }
-                                    </td>
-                                    <td>@sale.ProcessedBy</td>
-                                </tr>
+                                @foreach (var detail in sale.SalesDetails)
+                                {
+                                    <tr>
+                                        <td>#@sale.SaleID</td>
+                                        <td>@detail.Item?.ItemName</td>
+                                        <td>@detail.Item?.Category?.CategoryName</td>
+                                        <td>@sale.TransactionDate.ToString("MMM dd, yyyy HH:mm")</td>
+                                        <td>₱@sale.TotalAmount.ToString("N2")</td>
+                                        <td>
+                                            @if (sale.PaymentMethod == "Cash")
+                                            {
+                                                <span class="badge bg-info">Cash</span>
+                                            }
+                                            else if (sale.PaymentMethod == "GCash")
+                                            {
+                                                <span class="badge bg-primary">GCash</span>
+                                            }
+                                            else if (sale.PaymentMethod == "Credit")
+                                            {
+                                                <span class="badge bg-warning">Credit</span>
+                                            }
+                                        </td>
+                                        <td>@(sale.ClientName ?? "-")</td>
+                                        <td>@(sale.DueDate?.ToString("MMM dd, yyyy") ?? "-")</td>
+                                        <td>
+                                            @if (sale.PaymentStatus == "Paid")
+                                            {
+                                                <span class="badge bg-success">Paid</span>
+                                            }
+                                            else if (sale.PaymentStatus == "Partial")
+                                            {
+                                                <span class="badge bg-warning">Partial</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-danger">Unpaid</span>
+                                            }
+                                        </td>
+                                        <td>@sale.ProcessedByUser?.username</td>
+                                    </tr>
+                                }
                             }
                         </tbody>
                     </table>

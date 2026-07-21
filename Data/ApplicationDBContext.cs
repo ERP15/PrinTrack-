@@ -24,6 +24,12 @@ namespace PrintTrack.Data
              .WithMany(s => s.SalesDetails)
              .HasForeignKey(sd => sd.SaleID)
              .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<Models.Sales>()
+             .HasOne(s => s.ProcessedByUser)
+             .WithMany()
+             .HasForeignKey(s => s.ProcessedBy)
+             .OnDelete(DeleteBehavior.Restrict);
         }
 
         public DbSet<Models.User> Users  { get; set; }

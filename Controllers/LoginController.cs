@@ -78,7 +78,7 @@ namespace PrintTrack.Controllers
             if (auth_user == null || !BCrypt.Net.BCrypt.Verify(password, auth_user.password))
             {
                 // Generic message to avoid revealing which part failed
-                ModelState.AddModelError("", "Invalid username, email, role, or password.");
+                ModelState.AddModelError("", "Invalid username, email or password.");
                 _memoryCache.Set(attemptKey, attempts + 1, _failedAttemptOptions);
                 return View(new User());
             }
