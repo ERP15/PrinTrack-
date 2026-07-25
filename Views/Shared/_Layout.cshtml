@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -28,43 +28,43 @@
                 @if (User.IsInRole("Admin"))
                 {
                     <li>
-                        <a asp-controller="Admin" asp-action="Dashboard" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "Dashboard" ? "active" : "")">
+                        <a asp-controller="Admin" asp-action="Dashboard" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "Dashboard" ? "active" : "")" data-tooltip="Dashboard">
                             <i class="fa-solid fa-gauge-high"></i>
                             <span>Dashboard</span>
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="Inventory" asp-action="InventoryItems" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "InventoryItems" ? "active" : "")">
+                        <a asp-controller="Inventory" asp-action="InventoryItems" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "InventoryItems" ? "active" : "")" data-tooltip="Inventory">
                             <i class="fa-solid fa-boxes-stacked"></i>
                             <span>Inventory</span>
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="Admin" asp-action="Analytics" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "Analytics" ? "active" : "")">
+                        <a asp-controller="Admin" asp-action="Analytics" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "Analytics" ? "active" : "")" data-tooltip="Analytics">
                             <i class="fa-solid fa-chart-line"></i>
                             <span>Analytics</span>
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="Admin" asp-action="InventoryReports" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "InventoryReports" ? "active" : "")">
+                        <a asp-controller="Admin" asp-action="InventoryReports" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "InventoryReports" ? "active" : "")" data-tooltip="Inventory Reports">
                             <i class="fa-solid fa-file-lines"></i>
                             <span>Inventory Reports</span>
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="Admin" asp-action="SalesReports" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "SalesReports" ? "active" : "")">
+                        <a asp-controller="Admin" asp-action="SalesReports" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "SalesReports" ? "active" : "")" data-tooltip="Sales Reports">
                             <i class="fa-solid fa-receipt"></i>
                             <span>Sales Reports</span>
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="Admin" asp-action="User_Management" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "User_Management" ? "active" : "")">
+                        <a asp-controller="Admin" asp-action="User_Management" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "User_Management" ? "active" : "")" data-tooltip="User Management">
                             <i class="fa-solid fa-users"></i>
                             <span>User Management</span>
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="Admin" asp-action="CreditCollections" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "CreditCollections" ? "active" : "")">
+                        <a asp-controller="Admin" asp-action="CreditCollections" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "CreditCollections" ? "active" : "")" data-tooltip="Credit Collections">
                             <i class="fa-solid fa-credit-card"></i>
                             <span>Credit Collections</span>
                         </a>
@@ -74,19 +74,19 @@
                 @if (User.IsInRole("Staff"))
                 {
                     <li>
-                        <a asp-controller="Staff" asp-action="Sales" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "Sales" ? "active" : "")">
+                        <a asp-controller="Staff" asp-action="Sales" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "Sales" ? "active" : "")" data-tooltip="Sales">
                             <i class="fa-solid fa-cash-register"></i>
                             <span>Sales</span>
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="Staff" asp-action="SalesReport" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "SalesReport" ? "active" : "")">
+                        <a asp-controller="Staff" asp-action="SalesReport" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "SalesReport" ? "active" : "")" data-tooltip="Sales Reports">
                             <i class="fa-solid fa-file-invoice-dollar"></i>
                             <span>Sales Reports</span>
                         </a>
                     </li>
                     <li>
-                        <a asp-controller="Staff" asp-action="TransactionHistory" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "TransactionHistory" ? "active" : "")">
+                        <a asp-controller="Staff" asp-action="TransactionHistory" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "TransactionHistory" ? "active" : "")" data-tooltip="Transaction History">
                             <i class="fa-solid fa-clock-rotate-left"></i>
                             <span>Transaction History</span>
                         </a>
@@ -95,18 +95,25 @@
             </ul>
 
             <div class="sidebar-footer">
-                <div class="user-role">
-                    <i class="fa-solid fa-circle-check text-success"></i>
-                    @if (User.IsInRole("Admin"))
-                    {
-                        <span>Administrator</span>
-                    }
-                    else if (User.IsInRole("Staff"))
-                    {
-                        <span>Staff Account</span>
-                    }
+                <div class="user-avatar-wrap">
+                    <div class="user-avatar" data-tooltip="@(User.IsInRole("Admin") ? "Administrator" : "Staff Account")">
+                        <i class="fa-solid fa-circle-user"></i>
+                    </div>
+                    <div class="user-info">
+                        <div class="user-role">
+                            <i class="fa-solid fa-circle-check text-success"></i>
+                            @if (User.IsInRole("Admin"))
+                            {
+                                <span>Administrator</span>
+                            }
+                            else if (User.IsInRole("Staff"))
+                            {
+                                <span>Staff Account</span>
+                            }
+                        </div>
+                        <small>PrintTrack</small>
+                    </div>
                 </div>
-                <small>PrintTrack (Prototype Version)</small>
             </div>
         </aside>
 
