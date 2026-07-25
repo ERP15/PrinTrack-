@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Dashboard";
     dynamic data = Model;
 }
@@ -65,19 +65,19 @@
 <!-- Overdue Collections Alert -->
 @if (data.OverdueCollections.Count > 0)
 {
-    <div class="alert alert-danger mt-4 p-3 d-flex justify-content-between align-items-center">
+    <div class="dash-alert dash-alert-dark mt-4 p-3 d-flex justify-content-between align-items-center">
         <h5 class="mb-0">
             <i class="fa-solid fa-triangle-exclamation"></i>
             @data.OverdueCollections.Count Overdue Collections
         </h5>
-        <a asp-action="CreditCollections" class="btn btn-sm btn-danger">
+        <a asp-action="CreditCollections" class="btn btn-sm dash-btn-primary">
             <i class="fa-solid fa-arrow-right"></i>
             Manage Collections
         </a>
     </div>
     <div class="table-responsive mb-4">
-        <table class="table table-danger table-striped">
-            <thead class="table-danger">
+        <table class="table dash-table table-striped">
+            <thead class="dash-thead">
                 <tr>
                     <th>Client</th>
                     <th>Amount</th>
@@ -90,16 +90,16 @@
             <tbody>
                 @foreach (var item in data.OverdueCollections)
                 {
-                    <tr class="table-danger">
+                    <tr>
                         <td>@item.ClientName</td>
                         <td>₱@item.TotalAmount.ToString("F2")</td>
                         <td>@item.DueDate?.ToString("MMM dd, yyyy")</td>
                         <td>
-                            <span class="badge bg-danger">@item.DaysOverdue days overdue</span>
+                            <span class="badge dash-badge-dark">@item.DaysOverdue days overdue</span>
                         </td>
                         <td>@item.PaymentStatus</td>
                         <td>
-                            <a asp-action="CreditCollections" asp-route-tab="overdue" class="btn btn-sm btn-danger">
+                            <a asp-action="CreditCollections" asp-route-tab="overdue" class="btn btn-sm dash-btn-primary">
                                 <i class="fa-solid fa-pencil"></i>
                             </a>
                         </td>
@@ -113,19 +113,19 @@
 <!-- Upcoming Collections -->
 @if (data.UpcomingCollections.Count > 0)
 {
-    <div class="alert alert-warning mt-4 p-3 d-flex justify-content-between align-items-center">
+    <div class="dash-alert dash-alert-light mt-4 p-3 d-flex justify-content-between align-items-center">
         <h5 class="mb-0">
             <i class="fa-solid fa-calendar"></i>
             @data.UpcomingCollections.Count Upcoming Collections
         </h5>
-        <a asp-action="CreditCollections" class="btn btn-sm btn-warning">
+        <a asp-action="CreditCollections" class="btn btn-sm dash-btn-primary">
             <i class="fa-solid fa-arrow-right"></i>
             View All
         </a>
     </div>
     <div class="table-responsive mb-4">
-        <table class="table table-warning table-striped">
-            <thead class="table-warning">
+        <table class="table dash-table table-striped">
+            <thead class="dash-thead">
                 <tr>
                     <th>Client</th>
                     <th>Amount</th>
@@ -145,16 +145,16 @@
                         <td>
                             @if (item.DaysUntilDue <= 7)
                             {
-                                <span class="badge bg-warning">@item.DaysUntilDue days</span>
+                                <span class="badge dash-badge-primary">@item.DaysUntilDue days</span>
                             }
                             else
                             {
-                                <span class="badge bg-info">@item.DaysUntilDue days</span>
+                                <span class="badge dash-badge-light">@item.DaysUntilDue days</span>
                             }
                         </td>
                         <td>@item.PaymentStatus</td>
                         <td>
-                            <a asp-action="CreditCollections" asp-route-tab="upcoming" class="btn btn-sm btn-warning">
+                            <a asp-action="CreditCollections" asp-route-tab="upcoming" class="btn btn-sm dash-btn-primary">
                                 <i class="fa-solid fa-pencil"></i>
                             </a>
                         </td>
@@ -174,7 +174,7 @@
             Items Low on Stock
         </h3>
         <table class="table table-striped mt-3">
-            <thead class="table-danger">
+            <thead class="dash-thead">
                 <tr>
                     <th>Item Name</th>
                     <th>Category</th>
@@ -210,7 +210,7 @@
         <div class="card-body">
             <div class="table-responsive">
                 <table class="table table-hover align-middle">
-                    <thead class="table-white">
+                    <thead class="dash-thead">
                         <tr>
                             <th>Sale ID</th>
                             <th>Date</th>
@@ -229,15 +229,15 @@
                                 <td>
                                     @if (transaction.PaymentMethod == "Credit")
                                     {
-                                        <span class="badge bg-warning">Credit</span>
+                                        <span class="badge dash-badge-primary">Credit</span>
                                     }
                                     else if (transaction.PaymentMethod == "Cash")
                                     {
-                                        <span class="badge bg-success">Cash</span>
+                                        <span class="badge dash-badge-dark">Cash</span>
                                     }
                                     else
                                     {
-                                        <span class="badge bg-secondary">@transaction.PaymentMethod</span>
+                                        <span class="badge dash-badge-muted">@transaction.PaymentMethod</span>
                                     }
                                 </td>
                                 <td>@transaction.ProcessedByUsername</td>

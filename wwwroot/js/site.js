@@ -1,12 +1,14 @@
-﻿//controls for the sidebar toggle button.
-const toggler = document.querySelector(".btn");
+//controls for the sidebar toggle button.
+const toggler = document.querySelector(".sidebar-toggle");
 const sidebar = document.querySelector("#sidebar");
 const main = document.querySelector(".main");
 
-toggler.addEventListener("click", function () {
-    sidebar.classList.toggle("collapsed");
-    main.classList.toggle("expanded");
-});
+if (toggler && sidebar && main) {
+    toggler.addEventListener("click", function () {
+        sidebar.classList.toggle("expanded");
+        main.classList.toggle("expanded");
+    });
+}
 
 //Sales module functionality
 let cartItems = [];

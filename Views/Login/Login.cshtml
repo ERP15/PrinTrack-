@@ -1,4 +1,4 @@
-﻿@model PrintTrack.Models.User
+@model PrintTrack.Models.User
 
 @{
     ViewData["Title"] = "Login";
@@ -6,13 +6,11 @@
 }
 
 <form class="login-form" id="loginForm" asp-action="Login" method="post" novalidate>
-    <h2 class="form-title">Welcome Back</h2>
-    <p class="form-subtitle">Sign in to your account</p>
-
     <div asp-validation-summary="ModelOnly" class="error-message"></div>
     <div id="errorMessage" class="error-message hidden"></div>
     <div id="successMessage" class="success-message hidden"></div>
 
+    <!-- Email/Username Field -->
     <div class="form-group">
         <label for="username">Email or Username</label>
         <input type="text"
@@ -23,6 +21,7 @@
                autocomplete="username" />
     </div>
 
+    <!-- Password Field -->
     <div class="form-group">
         <label for="password">Password</label>
         <div class="password-wrapper">
@@ -40,16 +39,29 @@
         <span asp-validation-for="password" class="text-danger"></span>
     </div>
 
-    <div class="form-footer">
-        <a asp-action="ForgotPassword" asp-controller="Login">Forgot password?</a>
+    <!-- Remember Me -->
+    <div class="form-options-center">
+        <label class="remember-me">
+            <input type="checkbox" name="rememberMe" />
+            <span>Remember me</span>
+        </label>
     </div>
 
-    <button type="submit" class="login-button" id="loginBtn">
-        <span id="btnText">Log In</span>
-        <div id="loadingSpinner" class="spinner hidden"></div>
-    </button>
+    <!-- Login Button -->
+    <div class="login-button-container">
+        <button type="submit" class="login-button" id="loginBtn">
+            <span id="btnText">Log In</span>
+            <i class="fa-solid fa-arrow-right" style="margin-left: 8px;"></i>
+        </button>
+    </div>
 
-    <div id="loadingMessage" class="loading hidden">
+    <!-- Forgot Password Link -->
+    <div class="forgot-password-container">
+        <a class="forgot-password" asp-action="ForgotPassword" asp-controller="Login">Forgot password?</a>
+    </div>
+
+    <!-- Loading Message -->
+    <div id="loadingMessage" class="loading hidden" style="margin-top: 16px; justify-content: center;">
         <span class="spinner"></span>Logging in...
     </div>
 </form>
@@ -59,6 +71,24 @@
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
     }
     <script>
+        // Password Toggle
+        document.getElementById('passwordToggle')?.addEventListener('click', function (e) {
+            e.preventDefault();
+            const input = document.getElementById('password');
+            const icon = this.querySelector('i');
+            
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            } else {
+                input.type = 'password';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            }
+        });
+
+        // Form Submission
         document.getElementById('loginForm').addEventListener('submit', function (e) {
             const username = document.getElementById('username').value.trim();
             const password = document.getElementById('password').value;
@@ -80,10 +110,10 @@
             const btnText = document.getElementById('btnText');
             const loadingMessage = document.getElementById('loadingMessage');
 
-            loginBtn.disabled = true;
-            btnText.textContent = 'Signing in...';
-            loadingSpinner.classList.remove('hidden');
-            loadingMessage.classList.remove('hidden');
+            if (loginBtn) loginBtn.disabled = true;
+            if (btnText) btnText.textContent = 'Signing in...';
+            if (loadingSpinner) loadingSpinner.classList.remove('hidden');
+            if (loadingMessage) loadingMessage.classList.remove('hidden');
         });
 
         function showError(message) {

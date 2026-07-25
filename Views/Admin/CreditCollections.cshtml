@@ -1,4 +1,4 @@
-﻿@model List<CreditSaleDto>
+@model List<CreditSaleDto>
 @{
     ViewData["Title"] = "Credit Collections";
     string activeTab = ViewBag.ActiveTab ?? "unpaid";
@@ -12,7 +12,7 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h2 class="fw-bold">
-                <i class="fa-solid fa-credit-card text-warning"></i>
+                <i class="fa-solid fa-credit-card" style="color:#3B82F6"></i>
                 Credit Collections Management
             </h2>
             <p class="text-muted">
@@ -29,10 +29,10 @@
                     <div class="d-flex justify-content-between">
                         <div>
                             <small class="text-muted">Total Credit Sales</small>
-                            <h3 class="text-warning">₱@Model.Sum(x => (decimal)x.TotalAmount).ToString("F2")</h3>
+                            <h3 style="color:#3B82F6">₱@Model.Sum(x => (decimal)x.TotalAmount).ToString("F2")</h3>
                         </div>
-                        <div class="rounded-circle bg-warning bg-opacity-10 p-3">
-                            <i class="fa-solid fa-credit-card text-warning fa-lg"></i>
+                        <div class="rounded-circle p-3" style="background:#DBEAFE">
+                            <i class="fa-solid fa-credit-card fa-lg" style="color:#3B82F6"></i>
                         </div>
                     </div>
                 </div>
@@ -45,10 +45,10 @@
                     <div class="d-flex justify-content-between">
                         <div>
                             <small class="text-muted">Unpaid</small>
-                            <h3 class="text-danger">@Model.Count(x => x.PaymentStatus == "Unpaid")</h3>
+                            <h3 style="color:#1E3A5F">@Model.Count(x => x.PaymentStatus == "Unpaid")</h3>
                         </div>
-                        <div class="rounded-circle bg-danger bg-opacity-10 p-3">
-                            <i class="fa-solid fa-clock text-danger fa-lg"></i>
+                        <div class="rounded-circle p-3" style="background:#DBEAFE">
+                            <i class="fa-solid fa-clock fa-lg" style="color:#1E3A5F"></i>
                         </div>
                     </div>
                 </div>
@@ -61,10 +61,10 @@
                     <div class="d-flex justify-content-between">
                         <div>
                             <small class="text-muted">Partial</small>
-                            <h3 class="text-warning">@Model.Count(x => x.PaymentStatus == "Partial")</h3>
+                            <h3 style="color:#2C5282">@Model.Count(x => x.PaymentStatus == "Partial")</h3>
                         </div>
-                        <div class="rounded-circle bg-warning bg-opacity-10 p-3">
-                            <i class="fa-solid fa-hourglass-half text-warning fa-lg"></i>
+                        <div class="rounded-circle p-3" style="background:#DBEAFE">
+                            <i class="fa-solid fa-hourglass-half fa-lg" style="color:#2C5282"></i>
                         </div>
                     </div>
                 </div>
@@ -77,10 +77,10 @@
                     <div class="d-flex justify-content-between">
                         <div>
                             <small class="text-muted">Paid</small>
-                            <h3 class="text-success">@Model.Count(x => x.PaymentStatus == "Paid")</h3>
+                            <h3 style="color:#93C5FD">@Model.Count(x => x.PaymentStatus == "Paid")</h3>
                         </div>
-                        <div class="rounded-circle bg-success bg-opacity-10 p-3">
-                            <i class="fa-solid fa-check-circle text-success fa-lg"></i>
+                        <div class="rounded-circle p-3" style="background:#DBEAFE">
+                            <i class="fa-solid fa-check-circle fa-lg" style="color:#3B82F6"></i>
                         </div>
                     </div>
                 </div>
@@ -92,25 +92,25 @@
     <ul class="nav nav-tabs mb-4" role="tablist">
         <li class="nav-item" role="presentation">
             <button class="nav-link active" id="unpaid-tab" data-bs-toggle="tab" data-bs-target="#unpaid" type="button" role="tab">
-                <i class="fa-solid fa-exclamation-circle me-2 text-danger"></i>
+                <i class="fa-solid fa-exclamation-circle me-2" style="color:#1E3A5F"></i>
                 Unpaid (<span id="unpaidCount">@Model.Count(x => x.PaymentStatus == "Unpaid")</span>)
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="partial-tab" data-bs-toggle="tab" data-bs-target="#partial" type="button" role="tab">
-                <i class="fa-solid fa-hourglass-half me-2 text-warning"></i>
+                <i class="fa-solid fa-hourglass-half me-2" style="color:#2C5282"></i>
                 Partial (<span id="partialCount">@Model.Count(x => x.PaymentStatus == "Partial")</span>)
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="paid-tab" data-bs-toggle="tab" data-bs-target="#paid" type="button" role="tab">
-                <i class="fa-solid fa-check-circle me-2 text-success"></i>
+                <i class="fa-solid fa-check-circle me-2" style="color:#3B82F6"></i>
                 Paid (<span id="paidCount">@Model.Count(x => x.PaymentStatus == "Paid")</span>)
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="overdue-tab" data-bs-toggle="tab" data-bs-target="#overdue" type="button" role="tab">
-                <i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>
+                <i class="fa-solid fa-triangle-exclamation me-2" style="color:#1E3A5F"></i>
                 Overdue (<span id="overdueCount">@Model.Count(x => x.DaysOverdue.HasValue && x.DaysOverdue > 0)</span>)
             </button>
         </li>
@@ -129,7 +129,7 @@
                     <div class="card-body">
                         <div class="table-responsive">
                             <table class="table table-hover align-middle">
-                                <thead class="table-light">
+                                <thead class="dash-thead">
                                     <tr>
                                         <th>Sale ID</th>
                                         <th>Client Name</th>
@@ -163,11 +163,11 @@
                                             </td>
                                             <td>
                                                 <div class="btn-group" role="group">
-                                                    <button type="button" class="btn btn-sm btn-outline-warning updateStatus" data-sale-id="@sale.SaleID" data-status="Partial">
+                                                    <button type="button" class="btn btn-sm btn-outline-primary updateStatus" data-sale-id="@sale.SaleID" data-status="Partial">
                                                         <i class="fa-solid fa-hourglass-half"></i>
                                                         Partial
                                                     </button>
-                                                    <button type="button" class="btn btn-sm btn-outline-success updateStatus" data-sale-id="@sale.SaleID" data-status="Paid">
+                                                    <button type="button" class="btn btn-sm btn-outline-primary updateStatus" data-sale-id="@sale.SaleID" data-status="Paid">
                                                         <i class="fa-solid fa-check"></i>
                                                         Paid
                                                     </button>
@@ -201,7 +201,7 @@
                     <div class="card-body">
                         <div class="table-responsive">
                             <table class="table table-hover align-middle">
-                                <thead class="table-light">
+                                <thead class="dash-thead">
                                     <tr>
                                         <th>Sale ID</th>
                                         <th>Client Name</th>
@@ -235,7 +235,7 @@
                                             </td>
                                             <td>
                                                 <div class="btn-group" role="group">
-                                                    <button type="button" class="btn btn-sm btn-outline-success updateStatus" data-sale-id="@sale.SaleID" data-status="Paid">
+                                                    <button type="button" class="btn btn-sm btn-outline-primary updateStatus" data-sale-id="@sale.SaleID" data-status="Paid">
                                                         <i class="fa-solid fa-check"></i>
                                                         Mark as Paid
                                                     </button>
@@ -269,7 +269,7 @@
                     <div class="card-body">
                         <div class="table-responsive">
                             <table class="table table-hover align-middle">
-                                <thead class="table-light">
+                                <thead class="dash-thead">
                                     <tr>
                                         <th>Sale ID</th>
                                         <th>Client Name</th>
@@ -328,7 +328,7 @@
                     <div class="card-body">
                         <div class="table-responsive">
                             <table class="table table-hover align-middle">
-                                <thead class="table-light">
+                                <thead class="dash-thead">
                                     <tr>
                                         <th>Sale ID</th>
                                         <th>Client Name</th>
@@ -353,11 +353,11 @@
                                             </td>
                                             <td>
                                                 <div class="btn-group" role="group">
-                                                    <button type="button" class="btn btn-sm btn-outline-warning updateStatus" data-sale-id="@sale.SaleID" data-status="Partial">
+                                                    <button type="button" class="btn btn-sm btn-outline-primary updateStatus" data-sale-id="@sale.SaleID" data-status="Partial">
                                                         <i class="fa-solid fa-hourglass-half"></i>
                                                         Mark as Partial
                                                     </button>
-                                                    <button type="button" class="btn btn-sm btn-outline-success updateStatus" data-sale-id="@sale.SaleID" data-status="Paid">
+                                                    <button type="button" class="btn btn-sm btn-outline-primary updateStatus" data-sale-id="@sale.SaleID" data-status="Paid">
                                                         <i class="fa-solid fa-check"></i>
                                                         Mark as Paid
                                                     </button>
