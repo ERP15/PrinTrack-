@@ -6,67 +6,143 @@
 <div class="container-fluid mt-4">
     <div class="row">
         <div class="col-12">
-            <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="mb-0">Inventory Reports</h2>
+            <div class="card shadow-sm">
+                <div class="card-header bg-light border-bottom">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h2 class="mb-0">
+                            <i class="fa-solid fa-boxes-stacked me-2"></i>
+                            Inventory Reports
+                        </h2>
+                    </div>
                 </div>
 
                 <div class="card-body">
-                    <form method="get" class="row mb-3 g-3">
-                        <div class="col-md-4">
-                            <label class="form-label">Status</label>
-                            <select name="status" class="form-control">
-                                <option value="">All</option>
-                                <option value="Active">Active</option>
-                                <option value="Inactive">Inactive</option>
-                                <option value="Low Stock">Low Stock</option>
-                            </select>
+                    <!-- Filter Section -->
+                    <div class="card bg-light mb-4">
+                        <div class="card-header bg-white border-bottom">
+                            <h5 class="mb-0">
+                                <i class="fa-solid fa-filter me-2"></i>
+                                Filter Options
+                            </h5>
                         </div>
+                        <div class="card-body">
+                            <form method="get" class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold">Status</label>
+                                    <select name="status" class="form-select form-select-sm">
+                                        <option value="">All Statuses</option>
+                                        <option value="Active">Active</option>
+                                        <option value="Inactive">Inactive</option>
+                                        <option value="Low Stock">Low Stock</option>
+                                    </select>
+                                </div>
 
-                        <div class="col-md-4">
-                            <label class="form-label">Category</label>
-                            <select name="category" class="form-control">
-                                <option value="">All</option>
-                                <option value="Paper">Paper</option>
-                                <option value="Receipt">Receipt</option>
-                                <option value="Carbonless Paper">Carbonless Paper</option>
-                                <option value="Bond Paper">Bond Paper</option>
-                            </select>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold">Category</label>
+                                    <select name="category" class="form-select form-select-sm">
+                                        <option value="">All Categories</option>
+                                        <option value="Paper">Paper</option>
+                                        <option value="Receipt">Receipt</option>
+                                        <option value="Carbonless Paper">Carbonless Paper</option>
+                                        <option value="Bond Paper">Bond Paper</option>
+                                    </select>
+                                </div>
+
+                                <div class="col-md-4 d-flex align-items-end">
+                                    <button type="submit" class="btn btn-primary w-100">
+                                        <i class="fa-solid fa-search me-1"></i>
+                                        Apply Filter
+                                    </button>
+                                </div>
+                            </form>
                         </div>
+                    </div>
 
-                        <div class="col-md-4 d-flex align-items-end">
-                            <button type="submit" class="btn btn-primary w-100">
-                                <i class="fa-solid fa-filter me-1"></i>
-                                Filter
-                                </button>
-                        </div>
-                    </form>
+                    <!-- Export Section -->
+                    <div class="d-flex justify-content-end gap-2 mb-4">
+                        <a href="@Url.Action("ExportInventoryToExcel", "Inventory")" 
+                           class="btn btn-success btn-sm" 
+                           title="Download as Excel file">
+                            <i class="fa-solid fa-file-excel me-1"></i>
+                            Export to Excel
+                        </a>
+                        <a href="@Url.Action("ExportInventoryToCsv", "Inventory")" 
+                           class="btn btn-info btn-sm" 
+                           title="Download as CSV file">
+                            <i class="fa-solid fa-file-csv me-1"></i>
+                            Export to CSV
+                        </a>
+                    </div>
 
+                    <!-- Table Section -->
                     <div class="table-responsive">
-                        <table class="table table-bordered table-striped mb-0">
-                            <thead class="table-white">
-                                <tr>
-                                    <th>Item Name</th>
-                                    <th>Category</th>
-                                    <th>Quantity</th>
-                                    <th>Unit</th>
-                                    <th>Unit Price</th>
-                                    <th>Status</th>
-                                    <th>Date Added</th>
+                        <table class="table table-hover table-bordered mb-0">
+                            <thead class="table-light">
+                                <tr class="align-middle">
+                                    <th>
+                                        <i class="fa-solid fa-tag me-1"></i>
+                                        Item Name
+                                    </th>
+                                    <th>
+                                        <i class="fa-solid fa-folder me-1"></i>
+                                        Category
+                                    </th>
+                                    <th class="text-center">
+                                        <i class="fa-solid fa-boxes me-1"></i>
+                                        Quantity
+                                    </th>
+                                    <th class="text-center">Unit</th>
+                                    <th class="text-end">
+                                        <i class="fa-solid fa-peso-sign me-1"></i>
+                                        Unit Price
+                                    </th>
+                                    <th class="text-center">
+                                        <i class="fa-solid fa-circle-info me-1"></i>
+                                        Status
+                                    </th>
+                                    <th class="text-center">
+                                        <i class="fa-solid fa-calendar me-1"></i>
+                                        Date Added
+                                    </th>
                                 </tr>
                             </thead>
 
                             <tbody>
-                                @foreach (var item in Model)
+                                @if (Model != null && Model.Count > 0)
+                                {
+                                    @foreach (var item in Model)
+                                    {
+                                        <tr class="align-middle">
+                                            <td class="fw-semibold">@item.ItemName</td>
+                                            <td>@item.Category?.CategoryName</td>
+                                            <td class="text-center">
+                                                <span class="badge bg-primary">@item.Quantity</span>
+                                            </td>
+                                            <td class="text-center">@item.Unit</td>
+                                            <td class="text-end">₱@item.UnitPrice.ToString("N2")</td>
+                                            <td class="text-center">
+                                                @{
+                                                    var statusClass = item.Status switch
+                                                    {
+                                                        "Active" => "bg-success",
+                                                        "Low Stock" => "bg-warning text-dark",
+                                                        "Out of Stock" => "bg-danger",
+                                                        _ => "bg-secondary"
+                                                    };
+                                                }
+                                                <span class="badge @statusClass">@item.Status</span>
+                                            </td>
+                                            <td class="text-center">@item.DateAdded.ToString("MMM dd, yyyy")</td>
+                                        </tr>
+                                    }
+                                }
+                                else
                                 {
                                     <tr>
-                                        <td>@item.ItemName</td>
-                                        <td>@item.Category?.CategoryName</td>
-                                        <td>@item.Quantity</td>
-                                        <td>@item.Unit</td>
-                                        <td>₱@item.UnitPrice</td>
-                                        <td>@item.Status</td>
-                                        <td>@item.DateAdded.ToString("MMM dd, yyyy")</td>
+                                        <td colspan="7" class="text-center text-muted py-4">
+                                            <i class="fa-solid fa-inbox me-2"></i>
+                                            No inventory items found
+                                        </td>
                                     </tr>
                                 }
                             </tbody>

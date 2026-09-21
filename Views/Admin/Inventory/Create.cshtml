@@ -11,9 +11,10 @@
         <input asp-for="ItemName" class="form-control" />
         <span asp-validation-for="ItemName" class="text-danger"></span>
     </div>
+
     <div class="mb-3">
         <label asp-for="CategoryID">Category</label>
-        <select asp-for="CategoryID" class="form-control" asp-items="@(new SelectList(ViewBag.Categories, "CategoryID", "CategoryName"))">
+        <select asp-for="CategoryID" id="CategoryID" class="form-control" asp-items="@(new SelectList(ViewBag.Categories, "CategoryID", "CategoryName"))">
             <option value="">-- Select Category --</option>
         </select>
         <span asp-validation-for="CategoryID" class="text-danger"></span>
@@ -29,30 +30,17 @@
             <option>Green</option>
             <option>Blue</option>
         </select>
-        <span asp-validation-for="Size" class="text-danger"></span>
+        <span asp-validation-for="Color" class="text-danger"></span>
     </div>
 
-    <div class="mb-3" id="layerDiv">
+    <!-- DYNAMIC LAYER FIELD -->
+    <div class="mb-3" id="layerDiv" style="display: none;">
         <label asp-for="Layer">Layer</label>
-        <select asp-for="Layer" class="form-control">
+        <select asp-for="Layer" id="LayerSelect" class="form-control">
             <option value="">-- Select Layer --</option>
-
-            <option>Top White</option>
-
-            <option>Middle Yellow</option>
-            <option>Middle Blue</option>
-            <option>Middle Green</option>
-            <option>Middle Pink</option>
-
-            <option>Bottom Yellow</option>
-            <option>Bottom Blue</option>
-            <option>Bottom Green</option>
-            <option>Bottom Pink</option>
         </select>
-
         <span asp-validation-for="Layer" class="text-danger"></span>
     </div>
-
 
     <div class="mb-3">
         <label asp-for="Size">Size</label>
@@ -64,7 +52,6 @@
         </select>
         <span asp-validation-for="Size" class="text-danger"></span>
     </div>
-
 
     <div class="mb-3">
         <label asp-for="Quantity">Quantity</label>
@@ -84,7 +71,24 @@
         <span asp-validation-for="UnitPrice" class="text-danger"></span>
     </div>
 
-    
+    <!-- Reorder Level: Optional Field -->
+    <div class="mb-3">
+        <label for="ReorderLevelInput">
+            Reorder Level <small class="text-muted">(Optional)</small>
+        </label>
+        <input id="ReorderLevelInput"
+               name="ReorderLevel"
+               class="form-control" 
+               type="number" 
+               min="0" 
+               step="1"
+               placeholder="Leave empty for auto-calculation (20% of quantity)" />
+        <small class="form-text text-muted">
+            <strong>Leave empty</strong> to automatically set reorder level to 20% of quantity.<br/>
+            <strong>Or enter a custom value</strong> if you want to manually set a specific reorder level.
+        </small>
+    </div>
+
     <button type="submit" class="btn btn-success">Save</button>
     <a asp-action="InventoryItems" class="btn btn-secondary">Cancel</a>
 </form>
@@ -93,32 +97,40 @@
     @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
 
     <script>
+        // Layer options passed from controller
+        var layerOptions = @Html.Raw(Json.Serialize(ViewBag.LayerOptions ?? new Dictionary<string, List<string>>()));
+        var categorySelect = document.getElementById('CategoryID');
+        var layerDiv = document.getElementById('layerDiv');
+        var layerSelect = document.getElementById('LayerSelect');
 
-        $(document).ready(function () {
-
-            $("#CategoryID").change(function () {
-
-                var categoryText =
-                    $("#CategoryID option:selected").text();
-
-                $("#layerDiv").hide();
-                $("#gsmDiv").hide();
-
-                if(categoryText === "Carbonless Paper")
-                {
-                    $("#layerDiv").show();
-                }
-
-                if(categoryText === "Copy Paper")
-                {
-                    $("#gsmDiv").show();
-                }
-
-            });
+        categorySelect.addEventListener('change', function() {
+            var selectedText = this.options[this.selectedIndex].text;
+            
+            // Clear existing options
+            layerSelect.innerHTML = '<option value="">-- Select Layer --</option>';
+            
+            // Check if this category has layer options
+            if (layerOptions[selectedText] && layerOptions[selectedText].length > 0) {
+                // Show the layer div
+                layerDiv.style.display = 'block';
+                
+                // Add layer options
+                layerOptions[selectedText].forEach(function(layer) {
+                    var option = document.createElement('option');
+                    option.value = layer;
+                    option.textContent = layer;
+                    layerSelect.appendChild(option);
+                });
+            } else {
+                // Hide the layer div if no layers available
+                layerDiv.style.display = 'none';
+                layerSelect.value = '';
+            }
         });
 
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            categorySelect.dispatchEvent(new Event('change'));
+        });
     </script>
-
-
-
 }

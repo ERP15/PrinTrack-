@@ -1,9 +1,8 @@
 ﻿@model PrintTrack.Models.Inventory
 
 @{
-    ViewData["Title"] = "Add Inventory Items";
+    ViewData["Title"] = "Edit Inventory Item";
 }
-
 
 <h2>Edit Inventory Item</h2>
 
@@ -12,11 +11,50 @@
     
     <input type="hidden" asp-for="ItemID" />
     <input type="hidden" asp-for="CategoryID" />
+    <input type="hidden" asp-for="IsReorderLevelManuallySet" />
 
     <div class="mb-3">
         <label asp-for="ItemName">Item Name</label>
         <input asp-for="ItemName" class="form-control" />
         <span asp-validation-for="ItemName" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label>Category</label>
+        <input type="text" class="form-control" value="@Model.Category?.CategoryName" disabled />
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Color">Color</label>
+        <select asp-for="Color" class="form-control">
+            <option value="">-- Select Color --</option>
+            <option>White</option>
+            <option>Yellow</option>
+            <option>Red</option>
+            <option>Green</option>
+            <option>Blue</option>
+        </select>
+        <span asp-validation-for="Color" class="text-danger"></span>
+    </div>
+
+    <!-- DYNAMIC LAYER FIELD -->
+    <div class="mb-3" id="layerDiv" style="display: none;">
+        <label asp-for="Layer">Layer</label>
+        <select asp-for="Layer" id="LayerSelect" class="form-control">
+            <option value="">-- Select Layer --</option>
+        </select>
+        <span asp-validation-for="Layer" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Size">Size</label>
+        <select asp-for="Size" class="form-control">
+            <option value="">-- Select Size --</option>
+            <option>Short</option>
+            <option>Medium</option>
+            <option>Long</option>
+        </select>
+        <span asp-validation-for="Size" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
@@ -37,6 +75,44 @@
         <span asp-validation-for="UnitPrice" class="text-danger"></span>
     </div>
 
+    <!-- Reorder Level: Optional Field with Mode Indicator -->
+    <div class="mb-3">
+        <label for="ReorderLevelInput">
+            Reorder Level 
+            @if (Model.IsReorderLevelManuallySet)
+            {
+                <span class="badge bg-info">Manual</span>
+            }
+            else
+            {
+                <span class="badge bg-secondary">Auto (20%)</span>
+            }
+        </label>
+        <input id="ReorderLevelInput"
+               name="ReorderLevel"
+               class="form-control" 
+               type="number" 
+               min="0" 
+               step="1"
+               value="@Model.ReorderLevel"
+               placeholder="Leave empty for auto-calculation (20% of quantity)" />
+        <small class="form-text text-muted">
+            @if (Model.IsReorderLevelManuallySet)
+            {
+                <strong>✓ Current Mode: Manual</strong> 
+            }
+            else
+            {
+                <strong>✓ Current Mode: Auto</strong> 
+            }
+        </small>
+    </div>
+
+    <div class="mb-3">
+        <label>Status</label>
+        <input type="text" class="form-control" value="@Model.Status" disabled />
+        <small class="form-text text-muted">Status is automatically determined based on quantity and reorder level.</small>
+    </div>
 
     <button type="submit" class="btn btn-primary">Update</button>
     <a asp-action="InventoryItems" class="btn btn-secondary">Cancel</a>
@@ -44,4 +120,45 @@
 
 @section Scripts {
     @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+
+    <script>
+        // Layer options passed from controller
+        var layerOptions = @Html.Raw(Json.Serialize(ViewBag.LayerOptions ?? new Dictionary<string, List<string>>()));
+        var categoryName = "@Model.Category?.CategoryName";
+        var layerDiv = document.getElementById('layerDiv');
+        var layerSelect = document.getElementById('LayerSelect');
+
+        function initializeLayer() {
+            if (!layerDiv || !layerSelect) return;
+            
+            // Clear existing options
+            layerSelect.innerHTML = '<option value="">-- Select Layer --</option>';
+            
+            // Check if current category has layer options
+            if (layerOptions[categoryName] && layerOptions[categoryName].length > 0) {
+                // Show the layer div
+                layerDiv.style.display = 'block';
+                
+                // Add layer options
+                layerOptions[categoryName].forEach(function(layer) {
+                    var option = document.createElement('option');
+                    option.value = layer;
+                    option.textContent = layer;
+                    // Mark as selected if it matches current value
+                    if (layer === "@Model.Layer") {
+                        option.selected = true;
+                    }
+                    layerSelect.appendChild(option);
+                });
+            } else {
+                // Hide the layer div if no layers available
+                layerDiv.style.display = 'none';
+            }
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeLayer();
+        });
+    </script>
 }

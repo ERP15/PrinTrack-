@@ -3,6 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PrintTrack.Data;
 using PrintTrack.Models;
+using ClosedXML.Excel;
+using System.Text;
+
 
 namespace PrintTrack.Controllers
 {
@@ -28,6 +31,7 @@ namespace PrintTrack.Controllers
         public IActionResult Create()
         {
             ViewBag.Categories = _context.Categories.ToList();
+            ViewBag.LayerOptions = GetLayerOptions();
             return View("~/Views/Admin/Inventory/Create.cshtml");
         }
 
@@ -40,15 +44,24 @@ namespace PrintTrack.Controllers
             {
 
                 item.DateAdded = DateTime.Now;
-                                
-                item.ReorderLevel = CalculateReorderLevel(item.Quantity);
+                
+                if (item.ReorderLevel == 0)
+                {
+                    item.ReorderLevel = CalculateReorderLevel(item.Quantity);
+                    item.IsReorderLevelManuallySet = false;
+                }
+                else 
+                {
+                    item.IsReorderLevelManuallySet = true;
+                }
+
                 item.Status = CalculateSTatus(item.Quantity, item.ReorderLevel);
 
                 _context.Inventory.Add(item);
                 await _context.SaveChangesAsync();
                 return RedirectToAction(nameof(InventoryItems));
             }
-
+            ViewBag.Categories = _context.Categories.ToList();
             return View("~/Views/Admin/Inventory/Create.cshtml", item);
         }
 
@@ -64,6 +77,8 @@ namespace PrintTrack.Controllers
                 return NotFound();
             }
 
+            ViewBag.Categories = _context.Categories.ToList();
+            ViewBag.LayerOptions = GetLayerOptions();
             return View("~/Views/Admin/Inventory/Edit.cshtml", item);
         }
 
@@ -79,13 +94,25 @@ namespace PrintTrack.Controllers
 
             if (ModelState.IsValid)
             {
-              item.ReorderLevel = CalculateReorderLevel(item.Quantity);
-              item.Status = CalculateSTatus(item.Quantity, item.ReorderLevel);
-                _context.Inventory.Update(item);
-                await _context.SaveChangesAsync();
-                return RedirectToAction(nameof(InventoryItems));
-            }
+                try
+                {
+                    if (!item.IsReorderLevelManuallySet)
+                    {
+                        item.ReorderLevel = CalculateReorderLevel(item.Quantity);
+                    }
 
+                    item.Status = CalculateSTatus(item.Quantity, item.ReorderLevel);
+                    _context.Inventory.Update(item);
+                    await _context.SaveChangesAsync();
+                    return RedirectToAction(nameof(InventoryItems));
+                }
+                catch (DbUpdateException ex)
+                {
+                    ModelState.AddModelError("", "Unable to save changes. Try again, and if the problem persists see your system administrator.");
+                    return View("~/Views/Admin/Inventory/Edit.cshtml", item);
+                }
+            }
+            ViewBag.Categories = _context.Categories.ToList();
             return View("~/Views/Admin/Inventory/Edit.cshtml", item);
         }
 
@@ -138,6 +165,91 @@ namespace PrintTrack.Controllers
                 return "Active";
             }
 
+        }
+
+        // Helper method: Get layer options based on category
+        private Dictionary<string, List<string>> GetLayerOptions()
+        {
+            return new Dictionary<string, List<string>>()
+            {
+                { "Carbonless Paper", new List<string> 
+                { 
+                    "Top White", 
+                    "Middle Yellow", 
+                    "Middle Blue", 
+                    "Middle Green", 
+                    "Middle Pink", 
+                    "Bottom Yellow", 
+                    "Bottom Blue", 
+                    "Bottom Green", 
+                    "Bottom Pink" 
+                }},
+                { "Bond Paper", new List<string>() },
+                { "Your Other Category", new List<string> { "Layer 1", "Layer 2" } },
+            };
+        }
+
+
+        [HttpGet]
+        public async Task<IActionResult> ExportInventoryToExcel()
+        {   
+            var inventoryItems = await _context.Inventory.Include(i => i.Category).ToListAsync();
+            using (var workbook = new XLWorkbook())
+            {
+                var worksheet = workbook.Worksheets.Add("Inventory");
+                worksheet.Cell(1, 1).Value = "Item ID";
+                worksheet.Cell(1, 2).Value = "Item Name";
+                worksheet.Cell(1, 3).Value = "Category";
+                worksheet.Cell(1, 4).Value = "Size";
+                worksheet.Cell(1, 5).Value = "Color";
+                worksheet.Cell(1, 6).Value = "Layer";
+                worksheet.Cell(1, 7).Value = "Quantity";
+                worksheet.Cell(1, 8).Value = "Unit";
+                worksheet.Cell(1, 9).Value = "Unit Price";
+                worksheet.Cell(1, 10).Value = "Reorder Level";
+                worksheet.Cell(1, 11).Value = "Status";
+                worksheet.Cell(1, 12).Value = "Date Added";
+                for (int i = 0; i < inventoryItems.Count; i++)
+                {
+                    var item = inventoryItems[i];
+                    worksheet.Cell(i + 2, 1).Value = item.ItemID;
+                    worksheet.Cell(i + 2, 2).Value = item.ItemName;
+                    worksheet.Cell(i + 2, 3).Value = item.Category?.CategoryName ?? "";
+                    worksheet.Cell(i + 2, 4).Value = item.Size ?? "N/A";
+                    worksheet.Cell(i + 2, 5).Value = item.Color ?? "N/A";
+                    worksheet.Cell(i + 2, 6).Value = item.Layer ?? "N/A";
+                    worksheet.Cell(i + 2, 7).Value = item.Quantity;
+                    worksheet.Cell(i + 2, 8).Value = item.Unit;
+                    worksheet.Cell(i + 2, 9).Value = item.UnitPrice;
+                    worksheet.Cell(i + 2, 10).Value = item.ReorderLevel;
+                    worksheet.Cell(i + 2, 11).Value = item.Status ?? "N/A";
+                    worksheet.Cell(i + 2, 12).Value = item.DateAdded.ToString("yyyy-MM-dd HH:mm:ss");
+                }
+                using (var stream = new MemoryStream())
+                {
+                    workbook.SaveAs(stream);
+                    var contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+                    var fileName = $"Inventory_{DateTime.Now:yyyyMMddHHmmss}.xlsx";
+                    return File(stream.ToArray(), contentType, fileName);
+                }
+            }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ExportInventoryToCsv()
+        {
+            var inventoryItems = await _context.Inventory.Include(i => i.Category).ToListAsync();
+            var csv = new StringBuilder();
+            
+            csv.AppendLine("Item ID,Item Name,Category,Size,Color,Layer,Quantity,Unit,Unit Price,Reorder Level,Status,Date Added");
+            
+            foreach (var item in inventoryItems)
+            {
+                csv.AppendLine($"\"{item.ItemID}\",\"{item.ItemName}\",\"{item.Category?.CategoryName ?? ""}\",\"{item.Size ?? "N/A"}\",\"{item.Color ?? "N/A"}\",\"{item.Layer ?? "N/A"}\",\"{item.Quantity}\",\"{item.Unit}\",\"{item.UnitPrice}\",\"{item.ReorderLevel}\",\"{item.Status ?? "N/A"}\",\"{item.DateAdded:yyyy-MM-dd HH:mm:ss}\"");
+            }
+            
+            var bytes = Encoding.UTF8.GetBytes(csv.ToString());
+            return File(bytes, "text/csv", $"Inventory_{DateTime.Now:yyyyMMddHHmmss}.csv");
         }
     }
 }

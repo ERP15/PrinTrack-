@@ -66,7 +66,8 @@
 
                     <thead class="table-white">
                         <tr>
-                            <th>Item Name</th>
+                            <th>Description</th>
+                            <th>Type</th>
                             <th>Quantity</th>
                             <th>Unit Price</th>
                             <th>Subtotal</th>
@@ -80,7 +81,48 @@
                             <tr>
 
                                 <td>
-                                    @item.Item.ItemName
+                                    @if (!string.IsNullOrEmpty(item.ServiceType))
+                                    {
+                                        <!-- Service item -->
+                                        @if (item.ServiceType == "Printing" || item.ServiceType == "Photocopy")
+                                        {
+                                            <span>
+                                                <i class="fa-solid fa-print text-info"></i>
+                                                @item.ServiceType - @item.Quantity page(s)
+                                            </span>
+                                        }
+                                        else if (item.ServiceType == "Lamination")
+                                        {
+                                            <span>
+                                                <i class="fa-solid fa-layer-group text-warning"></i>
+                                                Lamination Service
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span>@item.ServiceType Service</span>
+                                        }
+                                    }
+                                    else if (item.Item != null)
+                                    {
+                                        <!-- Retail item -->
+                                        @item.Item.ItemName
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">N/A</span>
+                                    }
+                                </td>
+
+                                <td>
+                                    @if (!string.IsNullOrEmpty(item.ServiceType))
+                                    {
+                                        <span class="badge bg-info">@item.ServiceType</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success">Retail</span>
+                                    }
                                 </td>
 
                                 <td>
@@ -92,9 +134,7 @@
                                 </td>
 
                                 <td>
-                                    <span class="fw-bold text-success">
-                                        ₱@item.SubTotal.ToString("N2")
-                                    </span>
+                                    <strong>₱@item.SubTotal.ToString("N2")</strong>
                                 </td>
 
                             </tr>
@@ -108,14 +148,6 @@
 
         </div>
 
-    </div>
-
-    <div class="mt-3">
-        <a asp-action="TransactionHistory"
-           class="btn btn-secondary">
-            <i class="fa-solid fa-arrow-left"></i>
-            Back
-        </a>
     </div>
 
 </div>

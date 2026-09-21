@@ -9,56 +9,73 @@
 <!-- Quick Stats Row -->
 <div class="row mt-4">
     <div class="col-md-3">
-        <div class="stat-card">
-            <div class="stat-number">@data.TotalItems</div>
-            <div class="stat-label">Total Inventory Items</div>
-        </div>
+        <a asp-controller="Inventory" asp-action="InventoryItems" class="stat-card_link">
+            <div class="stat-card">
+                <div class="stat-number">@data.TotalItems</div>
+                <div class="stat-label">Total Inventory Items</div>
+            </div>
+        </a>
+        
     </div>
     <div class="col-md-3">
-        <div class="stat-card success">
-            <div class="stat-number">@data.ActiveItems</div>
-            <div class="stat-label">Active Items</div>
-        </div>
+        <a asp-controller="Inventory" asp-action="InventoryItems" class="stat-card_link">
+            <div class="stat-card success">
+                <div class="stat-number">@data.ActiveItems</div>
+                <div class="stat-label">Active Items</div>
+            </div>
+        </a>
     </div>
     <div class="col-md-3">
-        <div class="stat-card warning">
-            <div class="stat-number">@data.LowStockItems</div>
-            <div class="stat-label">Low Stock Items</div>
-        </div>
+        <a asp-controller="Inventory" asp-action="InventoryItems" class="stat-card_link">
+            <div class="stat-card warning">
+                <div class="stat-number">@data.LowStockItems</div>
+                <div class="stat-label">Low Stock Items</div>
+            </div>
+        </a>
     </div>
     <div class="col-md-3">
-        <div class="stat-card">
-            <div class="stat-number">₱@data.TotalInventoryValue.ToString("F2")</div>
-            <div class="stat-label">Total Inventory Value</div>
-        </div>
+        <a asp-controller="Inventory" asp-action="InventoryItems" class="stat-card_link">
+            <div class="stat-card">
+                <div class="stat-number">₱@data.TotalInventoryValue.ToString("F2")</div>
+                <div class="stat-label">Total Inventory Value</div>
+            </div>
+        </a>
     </div>
 </div>
 
 <!-- Credit Sales Stats -->
 <div class="row mt-4">
     <div class="col-md-3">
-        <div class="stat-card">
-            <div class="stat-number">₱@data.TotalCreditSales.ToString("F2")</div>
-            <div class="stat-label">Total Credit Sales</div>
-        </div>
+        <a asp-controller="Admin" asp-action="CreditCollections" class="stat-card_link">
+            <div class="stat-card">
+                <div class="stat-number">₱@data.TotalCreditSales.ToString("F2")</div>
+                <div class="stat-label">Total Credit Sales</div>
+            </div>
+        </a>
     </div>
     <div class="col-md-3">
-        <div class="stat-card success">
-            <div class="stat-number">₱@data.TotalCollectedAmount.ToString("F2")</div>
-            <div class="stat-label">Total Collected</div>
-        </div>
+        <a asp-controller="Admin" asp-action="CreditCollections" class="stat-card_link">
+            <div class="stat-card success">
+                <div class="stat-number">₱@data.TotalCollectedAmount.ToString("F2")</div>
+                <div class="stat-label">Total Collected</div>
+            </div>
+        </a>
     </div>
     <div class="col-md-3">
-        <div class="stat-card warning">
-            <div class="stat-number">@data.UpcomingCollections.Count</div>
-            <div class="stat-label">Upcoming Collections</div>
-        </div>
+        <a asp-controller="Admin" asp-action="CreditCollections" class="stat-card_link">
+            <div class="stat-card warning">
+                <div class="stat-number">@data.UpcomingCollections.Count</div>
+                <div class="stat-label">Upcoming Collections</div>
+            </div>
+        </a>
     </div>
     <div class="col-md-3">
-        <div class="stat-card danger">
-            <div class="stat-number">@data.OverdueCollections.Count</div>
-            <div class="stat-label">Overdue Collections</div>
-        </div>
+        <a asp-controller="Admin" asp-action="CreditCollections" class="stat-card_link">
+            <div class="stat-card danger">
+                <div class="stat-number">@data.OverdueCollections.Count</div>
+                <div class="stat-label">Overdue Collections</div>
+            </div>
+        </a>
     </div>
 </div>
 
@@ -187,7 +204,7 @@
                 {
                     <tr>
                         <td>@item.ItemName</td>
-                        <td>@item.Category</td>
+                        <td>@item.Category?.CategoryName</td>
                         <td>@item.Quantity</td>
                         <td>@item.ReorderLevel</td>
                     </tr>
