@@ -1,10 +1,13 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using ClosedXML.Excel;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.EntityFrameworkCore;
 using PrintTrack.Data;
 using PrintTrack.Models;
 using Rotativa.AspNetCore;
+using System.Text;
+
 namespace PrintTrack.Controllers
 {
     [Authorize(Roles = "Admin")]
@@ -19,7 +22,7 @@ namespace PrintTrack.Controllers
 
         public IActionResult Dashboard()
         {
-            var allInventory = _context.Inventory.ToList();
+            var allInventory = _context.Inventory.Include(i => i.Category).ToList();
             var today = DateTime.Now;
             var thirtyDaysFromNow = today.AddDays(30);
 
@@ -100,6 +103,7 @@ namespace PrintTrack.Controllers
                 .Select(g => new
                 {
                     ItemID = g.Key,
+                    ItemName = g.First().Item.ItemName,
                     TotalSold = g.Sum(x => x.Quantity)
                 })
                 .OrderByDescending(x => x.TotalSold)
@@ -303,6 +307,102 @@ namespace PrintTrack.Controllers
             }
         }
 
+
+        [HttpGet]
+        public async Task<IActionResult> ExportSalesToExcel(DateTime? startDate, DateTime? endDate)
+        {
+            var querySales = _context.Sales
+                .Include(s => s.SalesDetails)
+                .ThenInclude(sd => sd.Item)
+                .ThenInclude(i => i.Category)
+                .Include(s => s.ProcessedByUser)
+                .AsQueryable();
+
+            // Apply date filtering
+            if (startDate.HasValue)
+            {
+                querySales = querySales.Where(s => s.TransactionDate >= startDate.Value);
+            }
+
+            if (endDate.HasValue)
+            {
+                var endOfDay = endDate.Value.Date.AddDays(1).AddTicks(-1);
+                querySales = querySales.Where(s => s.TransactionDate <= endOfDay);
+            }
+
+            var sales = await querySales.OrderByDescending(s => s.TransactionDate).ToListAsync();
+
+            using (var workbook = new XLWorkbook())
+            {
+                var worksheet = workbook.Worksheets.Add("Sales");
+                worksheet.Cell(1, 1).Value = "Sale ID";
+                worksheet.Cell(1, 2).Value = "Transaction Date";
+                worksheet.Cell(1, 3).Value = "Total Amount";
+                worksheet.Cell(1, 4).Value = "Processed By";
+                worksheet.Cell(1, 5).Value = "Payment Method";
+                worksheet.Cell(1, 6).Value = "Payment Status";
+                worksheet.Cell(1, 7).Value = "Client Name";
+
+                int row = 2;
+                foreach (var sale in sales)
+                {
+                    worksheet.Cell(row, 1).Value = sale.SaleID;
+                    worksheet.Cell(row, 2).Value = sale.TransactionDate.ToString("yyyy-MM-dd HH:mm:ss");
+                    worksheet.Cell(row, 3).Value = sale.TotalAmount;
+                    worksheet.Cell(row, 4).Value = sale.ProcessedByUser?.username ?? "N/A";
+                    worksheet.Cell(row, 5).Value = sale.PaymentMethod;
+                    worksheet.Cell(row, 6).Value = sale.PaymentStatus;
+                    worksheet.Cell(row, 7).Value = sale.ClientName ?? "N/A";
+                    row++;
+                }
+
+                worksheet.Columns().AdjustToContents();
+
+                using (var stream = new MemoryStream())
+                {
+                    workbook.SaveAs(stream);
+                    var contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+                    var fileName = $"Sales_{DateTime.Now:yyyyMMddHHmmss}.xlsx";
+                    return File(stream.ToArray(), contentType, fileName);
+                }
+            }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ExportSalesToCsv(DateTime? startDate, DateTime? endDate)
+        {
+            var querySales = _context.Sales
+                .Include(s => s.SalesDetails)
+                .ThenInclude(sd => sd.Item)
+                .ThenInclude(i => i.Category)
+                .Include(s => s.ProcessedByUser)
+                .AsQueryable();
+
+            // Apply date filtering
+            if (startDate.HasValue)
+            {
+                querySales = querySales.Where(s => s.TransactionDate >= startDate.Value);
+            }
+
+            if (endDate.HasValue)
+            {
+                var endOfDay = endDate.Value.Date.AddDays(1).AddTicks(-1);
+                querySales = querySales.Where(s => s.TransactionDate <= endOfDay);
+            }
+
+            var sales = await querySales.OrderByDescending(s => s.TransactionDate).ToListAsync();
+
+            var csv = new StringBuilder();
+            csv.AppendLine("Sale ID,Transaction Date,Total Amount,Processed By,Payment Method,Payment Status,Client Name");
+
+            foreach (var sale in sales)
+            {
+                csv.AppendLine($"\"{sale.SaleID}\",\"{sale.TransactionDate:yyyy-MM-dd HH:mm:ss}\",\"{sale.TotalAmount}\",\"{sale.ProcessedByUser?.username ?? "N/A"}\",\"{sale.PaymentMethod}\",\"{sale.PaymentStatus}\",\"{sale.ClientName ?? "N/A"}\"");
+            }
+
+            var bytes = Encoding.UTF8.GetBytes(csv.ToString());
+            return File(bytes, "text/csv", $"Sales_{DateTime.Now:yyyyMMddHHmmss}.csv");
+        }
 
 
         //GET: Admin/CreateUser

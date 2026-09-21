@@ -43,6 +43,22 @@
                                 Export To PDF
                             </button>
                         </div>
+
+                        <div class="col-md-6 d-grid">
+                            <a href="@Url.Action("ExportSalesToExcel", "Admin", new { startDate = ViewBag.StartDate?.ToString("yyyy-MM-dd"), endDate = ViewBag.EndDate?.ToString("yyyy-MM-dd") })" 
+                               class="btn btn-success">
+                                <i class="fa-solid fa-file-excel me-1"></i>
+                                Export to Excel
+                            </a>
+                        </div>
+
+                        <div class="col-md-6 d-grid">
+                            <a href="@Url.Action("ExportSalesToCsv", "Admin", new { startDate = ViewBag.StartDate?.ToString("yyyy-MM-dd"), endDate = ViewBag.EndDate?.ToString("yyyy-MM-dd") })" 
+                               class="btn btn-success">
+                                <i class="fa-solid fa-file-csv me-1"></i>
+                                Export to CSV
+                            </a>
+                        </div>
                     </form>
                 </div> <!-- /.card-body -->
             </div> <!-- /.card -->
@@ -58,12 +74,15 @@
                     <th>Sale ID</th>
                     <th>Item Name</th>
                     <th>Category</th>
+                    <th>Service Type</th>
                     <th>Quantity</th>
                     <th>Unit Price</th>
                     <th>Subtotal</th>
                     <th>Date</th>
-                    <th>Processed By</th>
-                    <th>Payment Method</th>
+					<th>Payment Method</th>
+                    <th>Client</th>
+                    <th>Status</th>
+					<th>Processed By</th>
                 </tr>
             </thead>
 
@@ -74,14 +93,58 @@
                     {
                         <tr>
                             <td>@sale.SaleID</td>
-                            <td>@detail.Item?.ItemName</td>
-                            <td>@detail.Item?.Category?.CategoryName</td>
+                            <td>
+                                @if (detail.Item != null)
+                                {
+                                    @detail.Item.ItemName
+                                }
+                                else
+                                {
+                                    @detail.ServiceType
+                                }
+                            </td>
+                            <td>
+                                @if (detail.Item?.Category != null)
+                                {
+                                    @detail.Item.Category.CategoryName
+                                }
+                                else if (!string.IsNullOrEmpty(detail.ServiceType))
+                                {
+                                    <span>Service Item</span>
+                                }
+                            </td>
+                            <td>
+                                @if (!string.IsNullOrEmpty(detail.ServiceType))
+                                {
+                                    @switch (detail.ServiceType)
+                                    {
+                                        case "Printing":
+                                            <span>Printing</span>
+                                            break;
+                                        case "Photocopy":
+                                            <span>Photocopy (Xerox)</span>
+                                            break;
+                                        case "Lamination":
+                                            <span>Lamination</span>
+                                            break;
+                                        default:
+                                            <span>Retail</span>
+                                            break;
+                                    }
+                                }
+                                else
+                                {
+                                    <span>Retail</span>
+                                }
+                            </td>
                             <td>@detail.Quantity</td>
                             <td>₱@detail.UnitPrice</td>
                             <td>₱@detail.SubTotal</td>
                             <td>@sale.TransactionDate.ToString("MMM dd, yyyy hh:mm tt")</td>
-                            <td>@sale.ProcessedByUser?.username</td>
                             <td>@sale.PaymentMethod</td>
+                            <td>@(sale.ClientName ?? "-")</td>
+							<th>@sale.PaymentStatus</th>
+							<td>@sale.ProcessedByUser?.username</td>
                         </tr>
                     }
                 }

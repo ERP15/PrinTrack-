@@ -1,89 +1,185 @@
 ﻿@{
     ViewData["Title"] = "Sales Module";
-    Layout = "~/views/shared/_Layout.cshtml";
+    Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
 <div class="container-fluid mt-4">
-    <div class="row">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h2 class="mb-0">Sales Module</h2>
+    <div class="card shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="mb-0">
+                <i class="fa-solid fa-cash-register me-2"></i>
+                Sales Module
+            </h3>
+        </div>
+        <div class="card-body">
+            <!-- SERVICE TYPE -->
+            <div class="row mb-4">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Service Type</label>
+                    <select id="serviceType" class="form-select">
+                        <option value="Retail">Retail Product</option>
+                        <option value="Printing">Printing</option>
+                        <option value="Photocopy">Photocopy (Xerox)</option>
+                        <option value="Lamination">Lamination</option>
+                    </select>
                 </div>
+            </div>
 
-                <div class="card-body">
-                    <div class="mb-3">
-                        <input type="text" id="searchBox" class="form-control" placeholder="Search Product" />
+            <!-- PRINTING OPTIONS -->
+            <div id="printingSection" class="border rounded p-3 mb-4" style="display:none;">
+                <h5 class="mb-3">
+                    <i class="fa-solid fa-print me-2"></i>
+                    Printing Details
+                </h5>
+                <div class="row">
+                    <div class="col-md-4">
+                        <label class="form-label">Paper Used</label>
+                        <select id="paperItem" class="form-select">
+                            <option value="">Select Paper</option>
+                        </select>
                     </div>
-
-                    <div class="table-responsive">
-                        <table class="table table-striped mb-0">
-                            <thead class="table-white">
-                                <tr>
-                                    <th>Item</th>
-                                    <th>Price</th>
-                                    <th>Qty</th>
-                                    <th>Total</th>
-                                    <th>Action</th>
-                                </tr>
-                            </thead>
-                            <tbody id="salesBody">
-                            </tbody>
-                        </table>
+                    <div class="col-md-2">
+                        <label class="form-label">Size</label>
+                        <select id="paperSize" class="form-select">
+                            <option>A4</option>
+                            <option>A3</option>
+                            <option>Short</option>
+                            <option>Long</option>
+                            <option>Legal</option>
+                        </select>
                     </div>
-
-                    <!-- Payment Method Section -->
-                    <div class="row mt-4 mb-3" id="paymentMethodSection" style="display: none;">
-                        <div class="col-md-6">
-                            <label class="form-label">Payment Method</label>
-                            <div class="btn-group w-100" role="group">
-                                <input type="radio" class="btn-check" name="paymentMethod" id="cashMethod" value="Cash" checked>
-                                <label class="btn" for="cashMethod">
-                                    <i class="fa-solid fa-money-bill"></i>
-                                    Cash
-                                </label>
-
-                                <input type="radio" class="btn-check" name="paymentMethod" id="gcashMethod" value="GCash">
-                                <label class="btn" for="gcashMethod">
-                                    <i class="fa-solid fa-wallet"></i>
-                                    GCash
-                                </label>
-
-                                <input type="radio" class="btn-check" name="paymentMethod" id="creditMethod" value="Credit">
-                                <label class="btn" for="creditMethod">
-                                    <i class="fa-solid fa-credit-card"></i>
-                                    Credit
-                                </label>
-                            </div>
-                        </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Color</label>
+                        <select id="printColor" class="form-select">
+                            <option>Black & White</option>
+                            <option>Colored</option>
+                        </select>
                     </div>
-
-                    <!-- Credit Sales Fields (Hidden by default) -->
-                    <div id="creditFields" class="row mb-3" style="display: none;">
-                        <div class="col-md-6">
-                            <label>Client Name</label>
-                            <input type="text" id="clientName" class="form-control" placeholder="Enter client name" />
-                        </div>
-                        <div class="col-md-6">
-                            <label>Due Date</label>
-                            <input type="date" id="dueDate" class="form-control" />
-                        </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Pages</label>
+                        <input type="number"
+                               id="pageCount"
+                               class="form-control"
+                               min="1"
+                               value="1" />
                     </div>
-
-                    <div class="row mt-4">
-                        <div class="col-md-6">
-                        </div>
-                        <div class="col-md-6 text-end">
-                            <button class="btn btn-success" id="saveTransaction">
-                                Save Transaction
-                            </button>
-                        </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Copies</label>
+                        <input type="number"
+                               id="copies"
+                               class="form-control"
+                               min="1"
+                               value="1" />
                     </div>
+                </div>
+                <div class="row mt-3">
+                    <div class="col-md-3">
+                        <label class="form-label">Print Side</label>
+                        <select id="printSide" class="form-select">
+                            <option>Single Side</option>
+                            <option>Back-to-Back</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Paper Needed</label>
+                        <input type="text"
+                               id="paperNeeded"
+                               class="form-control"
+                               readonly />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">&nbsp;</label>
+                        <button type="button" class="btn btn-success w-100" id="addServiceToCart">
+                            <i class="fa-solid fa-plus me-2"></i>
+                            Add Service
+                        </button>
+                    </div>
+                </div>
+            </div>
 
+            <!-- SEARCH -->
+            <div class="mb-3">
+                <input type="text"
+                       id="searchBox"
+                       class="form-control"
+                       placeholder="Search Product" />
+            </div>
 
-                    @Html.AntiForgeryToken()
-                </div> <!-- /.card-body -->
-            </div> <!-- /.card -->
+            <!-- PRODUCT TABLE -->
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Item</th>
+                            <th>Price</th>
+                            <th>Qty</th>
+                            <th>Total</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="salesBody">
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- PAYMENT -->
+            <div id="paymentMethodSection" class="row mt-4" style="display:none;">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Payment Method</label>
+                    <div class="btn-group w-100">
+                        <input class="btn-check"
+                               type="radio"
+                               name="paymentMethod"
+                               id="cashMethod"
+                               value="Cash"
+                               checked>
+                        <label class="btn btn-outline-success" for="cashMethod">
+                            <i class="fa-solid fa-money-bill"></i>
+                            Cash
+                        </label>
+                        <input class="btn-check"
+                               type="radio"
+                               name="paymentMethod"
+                               id="gcashMethod"
+                               value="GCash">
+                        <label class="btn btn-outline-primary" for="gcashMethod">
+                            <i class="fa-solid fa-wallet"></i>
+                            GCash
+                        </label>
+                        <input class="btn-check"
+                               type="radio"
+                               name="paymentMethod"
+                               id="creditMethod"
+                               value="Credit">
+                        <label class="btn btn-outline-warning" for="creditMethod">
+                            <i class="fa-solid fa-credit-card"></i>
+                            Credit
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CREDIT -->
+            <div id="creditFields" class="row mt-3" style="display:none;">
+                <div class="col-md-6">
+                    <label>Client Name</label>
+                    <input class="form-control" id="clientName" />
+                </div>
+                <div class="col-md-6">
+                    <label>Due Date</label>
+                    <input class="form-control" type="date" id="dueDate" />
+                </div>
+            </div>
+
+            <!-- SAVE -->
+            <div class="text-end mt-4">
+                <button class="btn btn-success" id="saveTransaction">
+                    <i class="fa-solid fa-floppy-disk me-2"></i>
+                    Save Transaction
+                </button>
+            </div>
+
+            @Html.AntiForgeryToken()
         </div>
     </div>
 </div>
@@ -91,8 +187,36 @@
 @section Scripts {
     <script>
         // Initialize sales module when page loads
-        $(document).ready(function () {
+
+        $(document).ready(function(){
+
             initializeSales();
+
+            $("#serviceType").change(function(){
+
+                let value=$(this).val();
+
+                $("#printingSection").hide();
+
+                if(value=="Printing"||value=="Photocopy"){
+
+                    $("#printingSection").show();
+
+                }
+
+            });
+
+            $("#pageCount,#copies").on("keyup change",function(){
+
+                let pages=parseInt($("#pageCount").val())||0;
+
+                let copies=parseInt($("#copies").val())||0;
+
+                $("#paperNeeded").val(pages*copies+" sheet(s)");
+
+            });
+
         });
+
     </script>
 }

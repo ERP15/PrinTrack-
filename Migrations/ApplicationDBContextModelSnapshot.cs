@@ -49,6 +49,9 @@ namespace PrintTrack.Migrations
                     b.Property<DateTime>("DateAdded")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<bool>("IsReorderLevelManuallySet")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("ItemName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -128,7 +131,7 @@ namespace PrintTrack.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    b.Property<int>("ItemID")
+                    b.Property<int?>("ItemID")
                         .HasColumnType("int");
 
                     b.Property<int>("Quantity")
@@ -136,6 +139,14 @@ namespace PrintTrack.Migrations
 
                     b.Property<int>("SaleID")
                         .HasColumnType("int");
+
+                    b.Property<string>("ServiceDetails")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("ServiceType")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
 
                     b.Property<decimal>("SubTotal")
                         .HasColumnType("decimal(65,30)");
@@ -212,8 +223,7 @@ namespace PrintTrack.Migrations
                     b.HasOne("PrintTrack.Models.Inventory", "Item")
                         .WithMany()
                         .HasForeignKey("ItemID")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("PrintTrack.Models.Sales", "Sale")
                         .WithMany("SalesDetails")

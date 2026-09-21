@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace PrintTrack.Models
@@ -34,9 +35,12 @@ namespace PrintTrack.Models
         [Column(TypeName = "decimal(18,2)")]
         public decimal UnitPrice { get; set; }
 
-       
-        public int ReorderLevel { get; set; }
-       
+        [Range(0, 999999, ErrorMessage = "Reorder level must be between 0 and 999,999.")]
+        public int ReorderLevel { get; set; } = 0;
+
+        [DefaultValue(false)]
+        public bool IsReorderLevelManuallySet { get; set; } = false;
+
         public string? Status { get; set; }
 
         [Required]

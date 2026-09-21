@@ -23,7 +23,7 @@ namespace PrintTrack.Controllers
         {
             return View("~/Views/Staff/Sales.cshtml");
         }
-        public async Task<IActionResult> SalesReport(DateTime? startDate, DateTime? endDate)
+        public async Task<IActionResult> StaffSalesReport(DateTime? startDate, DateTime? endDate)
         {
             var querySales = _context.Sales
                 .Include(s => s.SalesDetails)
@@ -58,7 +58,7 @@ namespace PrintTrack.Controllers
             ViewBag.StartDate = startDate;
             ViewBag.EndDate = endDate;
 
-            return View("~/Views/Staff/SalesReport.cshtml", salesList);
+            return View("~/Views/Staff/StaffSalesReport.cshtml", salesList);
         }
 
 

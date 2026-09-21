@@ -6,6 +6,7 @@ using System.Security.Claims;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
 
+
 namespace PrintTrack.Controllers
 {
     [Authorize(Roles = "Staff")]
@@ -38,7 +39,7 @@ namespace PrintTrack.Controllers
             {
                 var grandTotal = request?.GrandTotal ?? 0m;
                 var cartItems = request?.CartItems ?? new List<SalesDetails>();
-                var paymentMethod = request?.PaymentMethod ?? "Cash"; 
+                var paymentMethod = request?.PaymentMethod ?? "Cash";
 
                 // Validate grand total
                 if (grandTotal <= 0)
@@ -53,18 +54,22 @@ namespace PrintTrack.Controllers
                     return Json(new { success = false, message = "User information not found" });
                 }
 
-                // Validate stock for each cart item
+                // Validate stock only for retail items (not services)
                 foreach (var item in cartItems)
                 {
-                    var inventoryItem = _context.Inventory.FirstOrDefault(i => i.ItemID == item.ItemID);
-                    if (inventoryItem == null)
+                    // Skip validation for service items (ItemID is null)
+                    if (item.ItemID.HasValue)
                     {
-                        return Json(new { success = false, message = $"Item with ID {item.ItemID} not found" });
-                    }
+                        var inventoryItem = _context.Inventory.FirstOrDefault(i => i.ItemID == item.ItemID);
+                        if (inventoryItem == null)
+                        {
+                            return Json(new { success = false, message = $"Item with ID {item.ItemID} not found" });
+                        }
 
-                    if (item.Quantity > inventoryItem.Quantity)
-                    {
-                        return Json(new { success = false, message = $"Not enough stock for item {inventoryItem.ItemName}" });
+                        if (item.Quantity > inventoryItem.Quantity)
+                        {
+                            return Json(new { success = false, message = $"Not enough stock for item {inventoryItem.ItemName}" });
+                        }
                     }
                 }
 
@@ -106,15 +111,19 @@ namespace PrintTrack.Controllers
 
                     _context.SalesDetails.Add(item);
 
-                    var inventoryItem = _context.Inventory.FirstOrDefault(i => i.ItemID == item.ItemID);
-                    if (inventoryItem != null)
+                    // Only update inventory for retail items (when ItemID is not null)
+                    if (item.ItemID.HasValue)
                     {
-                        inventoryItem.Quantity -= item.Quantity;
-
-                        inventoryItem.Status ??= "Active";
-                        if (inventoryItem.Quantity <= inventoryItem.ReorderLevel)
+                        var inventoryItem = _context.Inventory.FirstOrDefault(i => i.ItemID == item.ItemID);
+                        if (inventoryItem != null)
                         {
-                            inventoryItem.Status = "Low Stock";
+                            inventoryItem.Quantity -= item.Quantity;
+                            inventoryItem.Status ??= "Active";
+
+                            if (inventoryItem.Quantity <= inventoryItem.ReorderLevel)
+                            {
+                                inventoryItem.Status = "Low Stock";
+                            }
                         }
                     }
                 }
@@ -183,6 +192,38 @@ namespace PrintTrack.Controllers
                     }).ToList();
 
                 return Json(items);
+            }
+            catch (Exception ex)
+            {
+                return Json(new { error = ex.Message });
+            }
+        }
+
+        // NEW: Get paper items for printing
+        [HttpGet]
+        public JsonResult GetPaperItems()
+        {
+            try
+            {
+                var bondPaperCategory = _context.Categories.FirstOrDefault(c => c.CategoryName == "Bond Paper");
+
+                if (bondPaperCategory == null)
+                {
+                    return Json(new { error = "Bond Paper category not found" });
+                }
+
+                var paperItems = _context.Inventory
+                .Where(i => i.CategoryID == bondPaperCategory.CategoryID
+                    && (i.Status == null || i.Status == "Active" || i.Status == "Low Stock"))
+                .Select(i => new
+               {
+                   itemId = i.ItemID,
+                   itemName = i.ItemName,
+                   unitPrice = i.UnitPrice,
+                   quantity = i.Quantity
+               }).ToList();
+
+                return Json(paperItems);
             }
             catch (Exception ex)
             {

@@ -1,141 +1,361 @@
 ﻿@using System.Text.Json
 @{
-    ViewData["Title"] = "Analytics";
-
-    var salesTrend = ViewBag.SalesTrend;
-    var inventoryDistribution = ViewBag.InventoryDistribution;
+    ViewData["Title"] = "Analytics Dashboard";
+    
+    // Keep existing data
+    var salesTrend = (IEnumerable<dynamic>?)ViewBag.SalesTrend ?? new List<dynamic>();
+    var inventoryDistribution = (IEnumerable<dynamic>?)ViewBag.InventoryDistribution ?? new List<dynamic>();
+    var lowStockItems = (IEnumerable<dynamic>?)ViewBag.LowStockItems ?? new List<dynamic>();
+    var topProducts = (IEnumerable<dynamic>?)ViewBag.TopProducts ?? new List<dynamic>();
+    
+    // New data from improved dashboard (optional)
+    var serviceBreakdown = (List<dynamic>?)ViewBag.ServiceBreakdown ?? new List<dynamic>();
+    var paperConsumption = (List<dynamic>?)ViewBag.PaperConsumption ?? new List<dynamic>();
+    var topServices = (List<dynamic>?)ViewBag.TopServices ?? new List<dynamic>();
+    
+    // Pre-calculate selected period for filter bar
+    var selectedPeriod = ViewBag.SelectedPeriod as string ?? "today";
+    var isToday = selectedPeriod == "today";
+    var isWeek = selectedPeriod == "week";
+    var isMonth = selectedPeriod == "month";
+    var isCustom = selectedPeriod == "custom";
+    
+    // Calculate max for paper consumption bar scaling
+    var maxPaperConsumption = paperConsumption.Count > 0 
+        ? paperConsumption.Max(x => (int)x.TotalQuantity) 
+        : 0;
 }
 
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.min.js"></script>
+
 <div class="container-fluid">
+    <div class="analytics-header">
+        <h1><i class="fas fa-chart-line"></i> Analytics Dashboard</h1>
+    </div>
 
-    <h2 class="fw-bold">Analytics Dashboard</h2>
+    <!-- Filter Bar -->
+    @if (ViewBag.SelectedPeriod != null)
+    {
+        <div class="filter-bar">
+            <form method="get" action="" class="d-flex gap-2 flex-wrap align-items-center w-100">
+                <select name="period" class="form-control" style="max-width: 150px;">
+                    <option value="today" selected="@isToday">Today</option>
+                    <option value="week" selected="@isWeek">Last 7 Days</option>
+                    <option value="month" selected="@isMonth">Last Month</option>
+                    <option value="custom" selected="@isCustom">Custom Range</option>
+                </select>
 
-    <div class="row">
+                <span class="text-muted">From</span>
+                <input type="date" name="startDate" class="form-control" style="max-width: 150px;" value="@ViewBag.StartDate" />
 
-        <!-- linechart -->
-        <div class="col-md-8 mb-4">
-            <div class="card shadow-sm p-3">
-                <h4 class="fw-bold">Sales Trend</h4>
+                <span class="text-muted">To</span>
+                <input type="date" name="endDate" class="form-control" style="max-width: 150px;" value="@ViewBag.EndDate" />
 
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-check-circle"></i> Apply
+                </button>
+            </form>
+        </div>
+    }
+
+    <!-- KPI Cards -->
+    @if (ViewBag.TotalSales != null)
+    {
+        <div class="kpi-container">
+            <div class="kpi-card">
+                <div class="kpi-label"><i class="fas fa-peso-sign"></i> Total Sales</div>
+                <div class="kpi-value">₱@string.Format("{0:N0}", ViewBag.TotalSales ?? 0)</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label"><i class="fas fa-print"></i> Print Jobs</div>
+                <div class="kpi-value">@(ViewBag.PrintJobs ?? 0)</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label"><i class="fas fa-file"></i> Pages Used</div>
+                <div class="kpi-value">@string.Format("{0:N0}", ViewBag.PagesUsed ?? 0)</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label"><i class="fas fa-copy"></i> Photocopies</div>
+                <div class="kpi-value">@(ViewBag.Photocopies ?? 0)</div>
+            </div>
+        </div>
+    }
+
+    <!-- Charts Row -->
+    <div class="grid-2">
+        <!-- Sales Trend -->
+        <div class="chart-wrapper">
+            <h3 class="chart-title"><i class="fas fa-chart-area"></i> Sales Trend</h3>
+            <div class="chart-container">
                 <canvas id="salesChart"></canvas>
             </div>
         </div>
 
-        <!-- piechart -->
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-sm p-3">
-                <h4 class="fw-bold">Inventory Categories</h4>
-
-                <canvas id="inventoryChart"></canvas>
+        <!-- Service Breakdown -->
+        <div class="chart-wrapper">
+            <h3 class="chart-title">
+                @if (serviceBreakdown.Count > 0)
+                {
+                    <span><i class="fas fa-chart-pie"></i> Service Breakdown</span>
+                }
+                else
+                {
+                    <span><i class="fas fa-layer-group"></i> Inventory Categories</span>
+                }
+            </h3>
+            <div class="chart-container">
+                <canvas id="categoryChart"></canvas>
             </div>
         </div>
-
     </div>
 
-    <div class="row">
-
-        <!-- top selling list -->
-        <div class="col-md-6">
-            <div class="card shadow-sm p-3">
-                <h4 class="fw-bold">Top Selling Products</h4>
-
-                <table class="table table-bordered">
-                    <thead class="table-white">
-                        <tr>
-                            <th>Item ID</th>
-                            <th>Total Sold</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        @foreach (var item in ViewBag.TopProducts)
+    <!-- Data Tables Row -->
+    <div class="grid-2">
+        <!-- Paper Consumption -->
+        @if (paperConsumption.Count > 0)
+        {
+            <div class="chart-wrapper">
+                <h3 class="chart-title"><i class="fas fa-sheet-plastic"></i> Paper Consumption</h3>
+                @foreach (var item in paperConsumption)
+                {
+                    var percentage = maxPaperConsumption > 0 ? ((int)item.TotalQuantity * 100 / maxPaperConsumption) : 0;
+                    <div class="consumption-bar-wrapper">
+                        <div class="consumption-bar-label">@item.ItemName</div>
+                        <div class="consumption-bar">
+                            <div class="consumption-bar-fill" style="width: @(percentage)%;">
+                                @if (percentage > 15)
+                                {
+                                    <span class="consumption-bar-value">@string.Format("{0:N0}", item.TotalQuantity)</span>
+                                }
+                            </div>
+                        </div>
+                        @if (percentage <= 15)
                         {
-                            <tr>
-                                <td>@item.ItemID</td>
-                                <td>@item.TotalSold</td>
-                            </tr>
+                            <div style="min-width: 60px; text-align: right; font-weight: 600; color: var(--text-main); font-size: 13px;">
+                                @string.Format("{0:N0}", item.TotalQuantity)
+                            </div>
                         }
-                    </tbody>
-                </table>
+                    </div>
+                }
             </div>
-        </div>
+        }
 
-        <!-- low stock list -->
-        <div class="col-md-6">
-            <div class="card shadow-sm p-3">
-                <h4 class="fw-bold">Low Stock Items</h4>
-
-                <table class="table table-bordered">
-                    <thead class="table-white">
+        <!-- Low Stock Items -->
+        <div class="chart-wrapper">
+            <h3 class="chart-title"><i class="fas fa-exclamation-triangle"></i> Low Stock Items</h3>
+            @if (lowStockItems.Count() > 0)
+            {
+                <table class="data-table">
+                    <thead>
                         <tr>
                             <th>Item Name</th>
-                            <th>Quantity</th>
+                            <th style="text-align: right;">Quantity</th>
                         </tr>
                     </thead>
-
                     <tbody>
-                        @foreach (var item in ViewBag.LowStockItems)
+                        @foreach (var item in lowStockItems)
                         {
                             <tr>
                                 <td>@item.ItemName</td>
-                                <td>@item.Quantity</td>
+                                <td style="text-align: right;">@item.Quantity</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <div class="alert-empty">
+                    <i class="fas fa-check-circle"></i>
+                    <span>All items are in stock</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Top Products and Services Row -->
+    <div class="grid-2">
+        <!-- Top Selling Products -->
+        <div class="chart-wrapper">
+            <h3 class="chart-title"><i class="fas fa-shopping-cart"></i> Top Selling Products</h3>
+            @if (topProducts.Count() > 0)
+            {
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 80px;">Product ID</th>
+                            <th>Product Name</th>
+                            <th style="text-align: right; width: 120px;">Units Sold</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var product in topProducts.Take(5))
+                        {
+                            <tr>
+                                <td>
+                                    <span style="background-color: var(--primary-light); padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--primary-color); display: inline-block;">
+                                        #@(product.ItemID ?? 0)
+                                    </span>
+                                </td>
+                                <td>@(product.ItemName ?? "N/A")</td>
+                                <td style="text-align: right;">@string.Format("{0:N0}", product.TotalSold ?? 0)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <div class="alert-empty">
+                    <i class="fas fa-info-circle"></i>
+                    <span>No sales data available</span>
+                </div>
+            }
+        </div>
+
+        <!-- Top Services -->
+        @if (topServices.Count > 0)
+        {
+            <div class="chart-wrapper">
+                <h3 class="chart-title"><i class="fas fa-cog"></i> Top Services</h3>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Service Type</th>
+                            <th style="text-align: right;">Count</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var service in topServices.Take(5))
+                        {
+                            <tr>
+                                <td>@service.ServiceType</td>
+                                <td style="text-align: right;">@string.Format("{0:N0}", service.Count)</td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        </div>
-
+        }
     </div>
 
 </div>
 
 @section Scripts {
 <script>
-    //sales label
-    const salesLabels = @Html.Raw(JsonSerializer.Serialize(((IEnumerable<dynamic>)ViewBag.SalesTrend).Select(x => x.Date.ToString("MMM dd"))));
-    const salesData = @Html.Raw(JsonSerializer.Serialize(((IEnumerable<dynamic>)ViewBag.SalesTrend).Select(x => x.TotalSales)));
-
-    //inventory label
-    const inventoryLabels = @Html.Raw(JsonSerializer.Serialize(((IEnumerable<dynamic>)ViewBag.InventoryDistribution).Select(x => x.Category)));
-    const inventoryData = @Html.Raw(JsonSerializer.Serialize(((IEnumerable<dynamic>)ViewBag.InventoryDistribution).Select(x => x.Count)));
-
+    // Sales Trend Chart
+    const salesLabels = @Html.Raw(JsonSerializer.Serialize(((IEnumerable<dynamic>)ViewBag.SalesTrend ?? new List<dynamic>()).Select(x => x.Date.ToString("MMM dd"))));
+    const salesData = @Html.Raw(JsonSerializer.Serialize(((IEnumerable<dynamic>)ViewBag.SalesTrend ?? new List<dynamic>()).Select(x => x.TotalSales)));
 
     if (typeof Chart === 'undefined') {
         console.error('Chart.js is not loaded. Ensure the layout includes Chart.js.');
     } else {
         try {
             const salesCanvas = document.getElementById('salesChart');
-            if (salesCanvas) {
+            if (salesCanvas && salesLabels.length > 0) {
                 new Chart(salesCanvas, {
                     type: 'line',
                     data: {
                         labels: salesLabels,
                         datasets: [{
-                            label: 'Sales',
+                            label: 'Sales (₱)',
                             data: salesData,
-                            borderWidth: 2,
-                            tension: 0.3
+                            borderColor: 'rgb(59, 130, 246)',
+                            backgroundColor: 'rgba(59, 130, 246, 0.08)',
+                            borderWidth: 2.5,
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointBackgroundColor: 'rgb(59, 130, 246)',
+                            pointBorderColor: '#fff',
+                            pointBorderWidth: 2,
+                            pointHoverRadius: 6
                         }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top',
+                                labels: {
+                                    font: { family: "'Poppins', sans-serif", size: 12 },
+                                    padding: 15,
+                                    usePointStyle: true
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                grid: {
+                                    color: 'rgba(0, 0, 0, 0.05)',
+                                    drawBorder: false
+                                },
+                                ticks: {
+                                    callback: function(value) {
+                                        return '₱' + value.toLocaleString();
+                                    },
+                                    font: { family: "'Poppins', sans-serif" }
+                                }
+                            },
+                            x: {
+                                grid: {
+                                    display: false
+                                },
+                                ticks: {
+                                    font: { family: "'Poppins', sans-serif" }
+                                }
+                            }
+                        }
                     }
                 });
-            } else {
-                console.warn('salesChart canvas not found on this page.');
             }
 
-            const inventoryCanvas = document.getElementById('inventoryChart');
-            if (inventoryCanvas) {
-                new Chart(inventoryCanvas, {
-                    type: 'pie',
+            // Category Chart (Service Breakdown or Inventory Categories)
+            const categoryLabels = @Html.Raw(JsonSerializer.Serialize(
+                ((List<dynamic>?)ViewBag.ServiceBreakdown ?? new List<dynamic>()).Count > 0
+                    ? ((List<dynamic>)ViewBag.ServiceBreakdown).Select(x => ((dynamic)x).ServiceType)
+                    : ((IEnumerable<dynamic>?)ViewBag.InventoryDistribution ?? new List<dynamic>()).Select(x => x.Category?.CategoryName)
+            ));
+            
+            const categoryData = @Html.Raw(JsonSerializer.Serialize(
+                ((List<dynamic>?)ViewBag.ServiceBreakdown ?? new List<dynamic>()).Count > 0
+                    ? ((List<dynamic>)ViewBag.ServiceBreakdown).Select(x => ((dynamic)x).Count)
+                    : ((IEnumerable<dynamic>?)ViewBag.InventoryDistribution ?? new List<dynamic>()).Select(x => x.Count)
+            ));
+
+            const categoryCanvas = document.getElementById('categoryChart');
+            if (categoryCanvas && categoryLabels.length > 0) {
+                const colors = ['rgb(59, 130, 246)', 'rgb(16, 185, 129)', 'rgb(245, 158, 11)', 'rgb(139, 92, 246)', 'rgb(239, 68, 68)'];
+                new Chart(categoryCanvas, {
+                    type: 'doughnut',
                     data: {
-                        labels: inventoryLabels,
+                        labels: categoryLabels,
                         datasets: [{
-                            data: inventoryData
+                            data: categoryData,
+                            backgroundColor: colors.slice(0, categoryLabels.length),
+                            borderColor: '#fff',
+                            borderWidth: 2
                         }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    font: { family: "'Poppins', sans-serif", size: 12 },
+                                    padding: 15,
+                                    usePointStyle: true
+                                }
+                            }
+                        }
                     }
                 });
-            } else {
-                console.warn('inventoryChart canvas not found on this page.');
             }
         } catch (err) {
             console.error('Failed creating charts:', err);
