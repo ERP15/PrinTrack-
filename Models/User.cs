@@ -21,5 +21,8 @@ namespace PrintTrack.Models
 
         public DateTime? passwordResetTokenExpiration { get; set; }
 
+        public bool IsMFARequired { get; set; } = true;    
+        public MFASettings? MFASettings { get; set; }
+
     }
 }

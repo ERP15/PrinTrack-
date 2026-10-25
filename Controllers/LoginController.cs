@@ -17,17 +17,21 @@ namespace PrintTrack.Controllers
         private readonly ApplicationDBContext _context;
         private readonly IEmailServices _emailService;
         private readonly IMemoryCache _memoryCache;
+        private readonly ILogger<LoginController> _logger;
+        private readonly IMFAService _mfaService;
 
         private static readonly MemoryCacheEntryOptions _failedAttemptOptions = new MemoryCacheEntryOptions
         {
             AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15)
         };
 
-        public LoginController(ApplicationDBContext context, IEmailServices emailServices, IMemoryCache memoryCache)
+        public LoginController(ApplicationDBContext context, IEmailServices emailServices, IMemoryCache memoryCache, IMFAService mfaService, ILogger<LoginController> logger)
         {
             _context = context;
             _emailService = emailServices;
             _memoryCache = memoryCache;
+            _mfaService = mfaService;
+            _logger = logger;
         }
 
         [AllowAnonymous]
@@ -77,7 +81,7 @@ namespace PrintTrack.Controllers
 
             if (auth_user == null || !BCrypt.Net.BCrypt.Verify(password, auth_user.password))
             {
-                // Generic message to avoid revealing which part failed
+                
                 ModelState.AddModelError("", "Invalid username, email or password.");
                 _memoryCache.Set(attemptKey, attempts + 1, _failedAttemptOptions);
                 return View(new User());
@@ -86,26 +90,26 @@ namespace PrintTrack.Controllers
             // Clear failed attempts on successful login
             _memoryCache.Remove(attemptKey);
 
-            var claims = new List<Claim>
+            if (auth_user.IsMFARequired)
             {
-                new Claim(ClaimTypes.Name, auth_user.username),
-                new Claim(ClaimTypes.Email, auth_user.user_email),
-                new Claim(ClaimTypes.Role, auth_user.user_role),
-                new Claim("UserId", auth_user.Id.ToString())
-            };
+                await _mfaService.GenerateAndSendMFACodeAsync(auth_user.Id, auth_user.user_email);
 
-            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+                _memoryCache.Set($"mfa-pending:{auth_user.Id}", new {auth_user.Id, auth_user.username, auth_user.user_email},
+                    new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)});
 
-            var authProperties = new AuthenticationProperties
-            {
-                IsPersistent = false,
-                ExpiresUtc = DateTimeOffset.UtcNow.AddHours(2)
-            };
+                var mfaViewModel = new MFAVerificationViewModel
+                {
+                    UserId = auth_user.Id,
+                    Username = auth_user.username,
+                    MaskEmail = MaskEmail(auth_user.user_email),
+                    MFAType = "Email",
 
-            await HttpContext.SignInAsync(
-                CookieAuthenticationDefaults.AuthenticationScheme,
-                new ClaimsPrincipal(identity),
-                authProperties);
+                };
+
+                return RedirectToAction("VerifyMFA", new {userId = auth_user.Id });
+            }
+          
+            await SignInUser(auth_user);
 
             if (auth_user.user_role == "Admin")
             {
@@ -117,6 +121,120 @@ namespace PrintTrack.Controllers
             }
 
             return RedirectToAction("Login", "Login");
+        }
+
+
+        //GET: /Login/VerifyMFA
+        [AllowAnonymous]
+        [HttpGet]
+        public async Task<IActionResult> VerifyMFA(int userId)
+        {
+            var pendingAuth = _memoryCache.Get($"mfa-pending:{userId}");
+            if (pendingAuth == null)
+            { 
+                return RedirectToAction("Login", "Login");
+            }
+
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            if (user == null)
+            {
+                return RedirectToAction("Login", "Login");
+            }
+
+            var mfaViewModel = new MFAVerificationViewModel
+            {
+                UserId = user.Id,
+                Username = user.username,
+                MaskEmail = MaskEmail(user.user_email),
+                MFAType = "Email",
+            };
+            return View(mfaViewModel);
+        }
+
+        [AllowAnonymous]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> VerifyMFA(MFAVerificationViewModel model)
+        {
+            var pendngAuth = _memoryCache.Get($"mfa-pending:{model.UserId}");
+            if (pendngAuth == null)
+            {
+                ModelState.AddModelError("", "Session expired. Please log in again.");
+                return RedirectToAction("Login", "Login");
+            }
+
+            if (string.IsNullOrWhiteSpace(model.VerificationCode))
+            {
+                ModelState.AddModelError("", "Please enter the verification code.");
+                return View(model);
+            }
+
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == model.UserId);
+            if (user == null)
+            {
+                ModelState.AddModelError("", "User not found.");
+                return RedirectToAction("Login", "Login");
+            }
+
+            var isValid = await _mfaService.VerifyMFACodeAsync(model.UserId, model.VerificationCode);
+
+            if (!isValid)
+            {
+                ModelState.AddModelError("VerificationCode", "Invalid or expired verification code.");
+                model.MaskEmail = MaskEmail(user.user_email);
+                return View(model);
+            }
+
+            _memoryCache.Remove($"mfa-pending:{model.UserId}");
+
+            await SignInUser(user);
+            if (user.user_role == "Admin")
+            {
+                return RedirectToAction("Dashboard", "Admin");
+            }
+            else if (user.user_role == "Staff")
+            {
+                return RedirectToAction("Sales", "Staff");
+            }
+            
+            return RedirectToAction("Login", "Login");
+        }
+
+        private async Task SignInUser(User user)
+        {
+            var claims = new List<Claim>
+            {
+                new Claim(ClaimTypes.Name, user.username),
+                new Claim(ClaimTypes.Email, user.user_email),
+                new Claim(ClaimTypes.Role, user.user_role),
+                new Claim("UserId", user.Id.ToString())
+            };
+            var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+            var authProperties = new AuthenticationProperties
+            {
+                IsPersistent = true,
+                ExpiresUtc = DateTimeOffset.UtcNow.AddHours(1)
+            };
+            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(claimsIdentity), authProperties);
+        }
+
+        private string MaskEmail(string email)
+        {
+           if(string.IsNullOrEmpty(email))
+                return string.Empty;
+
+           var parts = email.Split('@');
+            if (parts.Length != 2)
+                return email;
+
+           var localPart = parts[0];
+           var domainPart = parts[1];
+           
+           if (localPart.Length <= 2)
+                return $"{localPart[0]}***@{domainPart}";
+           var visibleChars = localPart.Substring(0, 2);
+           var maskedPart = new string('*', localPart.Length - 2);
+           return $"{visibleChars}{maskedPart}@{domainPart}";
         }
 
         [HttpPost]

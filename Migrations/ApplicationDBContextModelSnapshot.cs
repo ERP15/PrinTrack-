@@ -40,6 +40,10 @@ namespace PrintTrack.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<string>("Category")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
                     b.Property<int>("CategoryID")
                         .HasColumnType("int");
 
@@ -85,6 +89,82 @@ namespace PrintTrack.Migrations
                     b.HasIndex("CategoryID");
 
                     b.ToTable("Inventory");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.MFASettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("BackupCodes")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<bool>("IsEmailMFAEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("IsSMSMFAEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("IsTOTPEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("TOTPSecretKey")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("MFASettings");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.MFAVerificationAttempt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsVerified")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("MFAType")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("VerificationCode")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("MFAVerificationAttempts");
                 });
 
             modelBuilder.Entity("PrintTrack.Models.Sales", b =>
@@ -169,6 +249,9 @@ namespace PrintTrack.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsMFARequired")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("password")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -198,13 +281,35 @@ namespace PrintTrack.Migrations
 
             modelBuilder.Entity("PrintTrack.Models.Inventory", b =>
                 {
-                    b.HasOne("PrintTrack.Models.Category", "Category")
+                    b.HasOne("PrintTrack.Models.Category", "CategoryNavigation")
                         .WithMany()
                         .HasForeignKey("CategoryID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CategoryNavigation");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.MFASettings", b =>
+                {
+                    b.HasOne("PrintTrack.Models.User", "User")
+                        .WithOne("MFASettings")
+                        .HasForeignKey("PrintTrack.Models.MFASettings", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Category");
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.MFAVerificationAttempt", b =>
+                {
+                    b.HasOne("PrintTrack.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("PrintTrack.Models.Sales", b =>
@@ -239,6 +344,11 @@ namespace PrintTrack.Migrations
             modelBuilder.Entity("PrintTrack.Models.Sales", b =>
                 {
                     b.Navigation("SalesDetails");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.User", b =>
+                {
+                    b.Navigation("MFASettings");
                 });
 #pragma warning restore 612, 618
         }

@@ -187,36 +187,24 @@
 @section Scripts {
     <script>
         // Initialize sales module when page loads
-
         $(document).ready(function(){
+                 console.log('Staff Sales page ready');
 
-            initializeSales();
+                 $("#serviceType").change(function(){
+                     let value=$(this).val();
+                     $("#printingSection").hide();
 
-            $("#serviceType").change(function(){
+                     if(value=="Printing"||value=="Photocopy"){
+                         $("#printingSection").show();
+                     }
+                 });
 
-                let value=$(this).val();
-
-                $("#printingSection").hide();
-
-                if(value=="Printing"||value=="Photocopy"){
-
-                    $("#printingSection").show();
-
-                }
-
-            });
-
-            $("#pageCount,#copies").on("keyup change",function(){
-
-                let pages=parseInt($("#pageCount").val())||0;
-
-                let copies=parseInt($("#copies").val())||0;
-
-                $("#paperNeeded").val(pages*copies+" sheet(s)");
-
-            });
-
-        });
+                 $("#pageCount,#copies").on("keyup change",function(){
+                     let pages=parseInt($("#pageCount").val())||0;
+                     let copies=parseInt($("#copies").val())||0;
+                     $("#paperNeeded").val(pages*copies+" sheet(s)");
+                 });
+             });
 
     </script>
 }

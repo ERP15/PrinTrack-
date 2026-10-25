@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using PrintTrack.Models;
 
 namespace PrintTrack.Data
 
@@ -12,6 +13,13 @@ namespace PrintTrack.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<Models.Inventory>()
+               .HasOne(i => i.CategoryNavigation)
+               .WithMany()
+               .HasForeignKey(i => i.CategoryID)
+               .OnDelete(DeleteBehavior.Restrict);
+
 
             modelBuilder.Entity<Models.SalesDetails>()
              .HasOne(sd => sd.Item)
@@ -39,5 +47,8 @@ namespace PrintTrack.Data
 
         public DbSet<Models.SalesDetails> SalesDetails { get; set; }
         public DbSet<Models.Category> Categories { get; set; }
+        public DbSet<MFASettings> MFASettings { get; set; }
+
+        public DbSet<MFAVerificationAttempt> MFAVerificationAttempts { get; set; }
     }
 }

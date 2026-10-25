@@ -1,11 +1,13 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
-using System.Text;
 using PrintTrack.Data;
 using PrintTrack.Models;
-using Microsoft.Extensions.Logging;
-using Microsoft.EntityFrameworkCore;
+using Rotativa.AspNetCore;
+using Rotativa.AspNetCore.Options;
+using System.Text;
 
 namespace PrintTrack.Controllers
 {
@@ -27,43 +29,41 @@ namespace PrintTrack.Controllers
         {
             try
             {
-                // Determine date range
                 var (rangeStart, rangeEnd) = GetDateRange(period, startDate, endDate);
 
-                // 1. KPI Metrics
                 var kpiData = await CalculateKPIMetrics(rangeStart, rangeEnd);
                 ViewBag.TotalSales = kpiData.TotalSales;
                 ViewBag.PrintJobs = kpiData.PrintJobs;
                 ViewBag.PagesUsed = kpiData.PagesUsed;
                 ViewBag.Photocopies = kpiData.Photocopies;
 
-                // 2. Sales Trend
                 var salesTrend = await GetSalesTrend(rangeStart, rangeEnd);
-                ViewBag.SalesTrend = JsonConvert.SerializeObject(salesTrend);
+                ViewBag.SalesTrendJson = JsonConvert.SerializeObject(salesTrend);
+                ViewBag.SalesTrend = salesTrend;
 
-                // 3. Service Breakdown 
                 var serviceBreakdown = await GetServiceBreakdown(rangeStart, rangeEnd);
-                ViewBag.ServiceBreakdown = JsonConvert.SerializeObject(serviceBreakdown);
+                ViewBag.ServiceBreakdownJson = JsonConvert.SerializeObject(serviceBreakdown);
+                ViewBag.ServiceBreakdown = serviceBreakdown;
 
-                // 4. Inventory Categories
                 var inventoryDistribution = await GetInventoryCategoriesDistribution();
-                ViewBag.InventoryDistribution = JsonConvert.SerializeObject(inventoryDistribution);
+                ViewBag.InventoryDistributionJson = JsonConvert.SerializeObject(inventoryDistribution);
+                ViewBag.InventoryDistribution = inventoryDistribution;
 
-                // 5. Paper Consumption
                 var paperConsumption = await GetPaperConsumption(rangeStart, rangeEnd);
-                ViewBag.PaperConsumption = paperConsumption;
+                ViewBag.PaperConsumption = paperConsumption.Take(5).ToList();
 
-                // 6. Low Stock Items
                 var lowStockItems = await GetLowStockItems();
-                ViewBag.LowStockItems = lowStockItems;
+                ViewBag.LowStockItems = lowStockItems.Take(10).ToList();
 
-                // 7. Top Selling Products
                 var topProducts = await GetTopSellingProducts(rangeStart, rangeEnd);
-                ViewBag.TopProducts = topProducts;
+                ViewBag.TopProducts = topProducts.Take(5).ToList();
 
-                // 8. Top Services
                 var topServices = await GetTopServices(rangeStart, rangeEnd);
                 ViewBag.TopServices = topServices;
+
+                var forecastData = await GetForecastDataAsync();
+                ViewBag.ForecastData = forecastData;
+                ViewBag.ForecastError = forecastData == null ? "Unable to retrieve forecast data" : null;
 
                 ViewBag.SelectedPeriod = period;
                 ViewBag.StartDate = startDate?.ToString("yyyy-MM-dd");
@@ -79,17 +79,86 @@ namespace PrintTrack.Controllers
             }
         }
 
+        [HttpGet]
+        public async Task<IActionResult> ExportAnalyticsToPDF(string period = "today", DateTime? startDate = null, DateTime? endDate = null)
+        {
+            try
+            {
+                if (period == "custom" &&
+                (!startDate.HasValue ||
+                 !endDate.HasValue ||
+                 startDate.Value.Date > endDate.Value.Date))
+                {
+                    return BadRequest("Invalid custom date range.");
+                }
+
+                var (rangeStart, rangeEnd) = GetDateRange(period, startDate, endDate);
+                int itemsPerPage = 10;
+
+                var kpiData = await CalculateKPIMetrics(rangeStart, rangeEnd);
+                ViewBag.TotalSales = kpiData.TotalSales;
+                ViewBag.PrintJobs = kpiData.PrintJobs;
+                ViewBag.PagesUsed = kpiData.PagesUsed;
+                ViewBag.Photocopies = kpiData.Photocopies;
+
+                // Get all data and paginate
+                var allSalesTrend = await GetSalesTrend(rangeStart, rangeEnd);
+                var salesTrendPages = PaginateData(allSalesTrend, itemsPerPage);
+                ViewBag.SalesTrendPages = salesTrendPages;
+
+                var serviceBreakdown = await GetServiceBreakdown(rangeStart, rangeEnd);
+                ViewBag.ServiceBreakdown = serviceBreakdown;
+
+                var inventoryDistribution = await GetInventoryCategoriesDistribution();
+                ViewBag.InventoryDistribution = inventoryDistribution;
+
+                var allPaperConsumption = await GetPaperConsumption(rangeStart, rangeEnd);
+                var paperConsumptionPages = PaginateData(allPaperConsumption, itemsPerPage);
+                ViewBag.PaperConsumptionPages = paperConsumptionPages;
+
+                var allLowStockItems = await GetLowStockItems();
+                var lowStockPages = PaginateData(allLowStockItems, itemsPerPage);
+                ViewBag.LowStockItemsPages = lowStockPages;
+
+                var allTopProducts = await GetTopSellingProducts(rangeStart, rangeEnd);
+                var topProductsPages = PaginateData(allTopProducts, itemsPerPage);
+                ViewBag.TopProductsPages = topProductsPages;
+
+                var topServices = await GetTopServices(rangeStart, rangeEnd);
+                ViewBag.TopServices = topServices;
+
+                ViewBag.SelectedPeriod = period;
+                ViewBag.StartDate = rangeStart.ToString("yyyy-MM-dd");
+                ViewBag.EndDate = rangeEnd.AddDays(-1).ToString("yyyy-MM-dd");
+
+                return new ViewAsPdf("~/Views/Admin/AnalyticsPDF.cshtml", ViewData)
+                {
+                    FileName = $"AnalyticsReport_{DateTime.Now:yyyyMMddHHmmss}.pdf",
+                    PageSize = Size.A4,
+                    PageOrientation = Orientation.Portrait,
+                    PageMargins = new Margins(20, 20, 40, 20),
+                    CustomSwitches = "--footer-center \"Page [page] of [topage]\" --footer-font-size \"10\" --footer-spacing 5 --footer-line"
+                };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error exporting analytics to PDF");
+                return BadRequest("Unable to export analytics data to PDF.");
+            }
+        }
+
         private (DateTime, DateTime) GetDateRange(string period, DateTime? startDate, DateTime? endDate)
         {
             var today = DateTime.Now.Date;
             return period switch
             {
-                "week" => (today.AddDays(-7), today.AddDays(1)),
+                "week" => (today.AddDays(-6), today.AddDays(1)),
                 "month" => (today.AddMonths(-1), today.AddDays(1)),
                 "quarter" => (today.AddMonths(-3), today.AddDays(1)),
                 "year" => (today.AddYears(-1), today.AddDays(1)),
-                "custom" when startDate.HasValue && endDate.HasValue => (startDate.Value, endDate.Value.AddDays(1)),
-                _ => (today, today.AddDays(1)) 
+                "custom" when startDate.HasValue && endDate.HasValue =>
+                    (startDate.Value.Date, endDate.Value.Date.AddDays(1)),
+                _ => (today, today.AddDays(1))
             };
         }
 
@@ -102,21 +171,22 @@ namespace PrintTrack.Controllers
                 .Where(sd => salesInRange.Any(s => s.SaleID == sd.SaleID));
 
             decimal totalSales = await salesInRange.SumAsync(s => s.TotalAmount);
-            
+
             int printJobs = await salesDetailsInRange
                 .Where(sd => sd.ServiceType == "Printing")
                 .CountAsync();
-            
+
             int pagesUsed = await salesDetailsInRange
                 .Where(sd => sd.ServiceType == "Printing")
                 .SumAsync(sd => sd.Quantity);
-            
+
             int photocopies = await salesDetailsInRange
                 .Where(sd => sd.ServiceType == "Photocopy")
                 .CountAsync();
 
             return new { TotalSales = totalSales, PrintJobs = printJobs, PagesUsed = pagesUsed, Photocopies = photocopies };
         }
+
 
         private async Task<List<Dictionary<string, object>>> GetSalesTrend(DateTime startDate, DateTime endDate)
         {
@@ -131,31 +201,27 @@ namespace PrintTrack.Controllers
                 .OrderBy(x => x.Date)
                 .ToListAsync();
 
-            return trend
-                .Select(x => new Dictionary<string, object>
-                {
-                    { "Date", x.Date },
-                    { "TotalSales", x.TotalSales }
-                })
-                .ToList();
+            return trend.Select(x => new Dictionary<string, object>
+            {
+                { "Date", x.Date },
+                { "TotalSales", x.TotalSales }
+            }).ToList();
         }
 
         private async Task<List<Dictionary<string, object>>> GetServiceBreakdown(DateTime startDate, DateTime endDate)
         {
             var totalServices = await _context.SalesDetails
-                .Where(sd => _context.Sales.Any(s => s.SaleID == sd.SaleID && 
-                       s.TransactionDate >= startDate && 
+                .Where(sd => _context.Sales.Any(s => s.SaleID == sd.SaleID &&
+                       s.TransactionDate >= startDate &&
                        s.TransactionDate < endDate))
                 .CountAsync();
 
             if (totalServices == 0)
-            {
                 return new List<Dictionary<string, object>>();
-            }
 
             var breakdown = await _context.SalesDetails
-                .Where(sd => _context.Sales.Any(s => s.SaleID == sd.SaleID && 
-                       s.TransactionDate >= startDate && 
+                .Where(sd => _context.Sales.Any(s => s.SaleID == sd.SaleID &&
+                       s.TransactionDate >= startDate &&
                        s.TransactionDate < endDate))
                 .Where(sd => !string.IsNullOrEmpty(sd.ServiceType))
                 .GroupBy(sd => sd.ServiceType)
@@ -167,22 +233,20 @@ namespace PrintTrack.Controllers
                 })
                 .ToListAsync();
 
-            return breakdown
-                .Select(x => new Dictionary<string, object>
-                {
-                    { "ServiceType", x.ServiceType },
-                    { "Count", x.Count },
-                    { "Percentage", x.Percentage }
-                })
-                .ToList();
+            return breakdown.Select(x => new Dictionary<string, object>
+            {
+                { "ServiceType", x.ServiceType },
+                { "Count", x.Count },
+                { "Percentage", x.Percentage }
+            }).ToList();
         }
 
         private async Task<List<Dictionary<string, object>>> GetInventoryCategoriesDistribution()
         {
             var categoriesDistribution = await _context.Inventory
-                .Include(i => i.Category)
+                .Include(i => i.CategoryNavigation)
                 .Where(i => i.Category != null)
-                .GroupBy(i => i.Category.CategoryName)
+                .GroupBy(i => i.Category)
                 .Select(g => new
                 {
                     Category = g.Key,
@@ -192,20 +256,19 @@ namespace PrintTrack.Controllers
                 .OrderByDescending(x => x.Count)
                 .ToListAsync();
 
-            return categoriesDistribution
-                .Select(x => new Dictionary<string, object>
-                {
-                    { "Category", x.Category ?? "Unknown" },
-                    { "Count", x.Count },
-                    { "TotalQuantity", x.TotalQuantity }
-                })
-                .ToList();
+            return categoriesDistribution.Select(x => new Dictionary<string, object>
+            {
+                { "Category", x.Category ?? "Unknown" },
+                { "Count", x.Count },
+                { "TotalQuantity", x.TotalQuantity }
+            }).ToList();
         }
 
         private async Task<List<dynamic>> GetPaperConsumption(DateTime startDate, DateTime endDate)
         {
             var consumption = await _context.SalesDetails
-                .Where(sd => _context.Sales.Any(s => s.SaleID == sd.SaleID && s.TransactionDate >= startDate && s.TransactionDate < endDate))
+                .Where(sd => _context.Sales.Any(s => s.SaleID == sd.SaleID &&
+                       s.TransactionDate >= startDate && s.TransactionDate < endDate))
                 .Where(sd => sd.ItemID.HasValue)
                 .Join(_context.Inventory, sd => sd.ItemID, i => i.ItemID, (sd, i) => new { sd, i })
                 .GroupBy(x => x.i.ItemName)
@@ -215,12 +278,12 @@ namespace PrintTrack.Controllers
                     TotalQuantity = g.Sum(x => x.sd.Quantity)
                 })
                 .OrderByDescending(x => x.TotalQuantity)
-                .Take(5)
                 .ToListAsync();
 
             return consumption.Cast<dynamic>().ToList();
         }
 
+        // Removed .Take(10) to get ALL data for pagination
         private async Task<List<dynamic>> GetLowStockItems()
         {
             var lowStock = await _context.Inventory
@@ -233,16 +296,17 @@ namespace PrintTrack.Controllers
                     Status = i.Status
                 })
                 .OrderBy(x => x.Quantity)
-                .Take(10)
                 .ToListAsync();
 
             return lowStock.Cast<dynamic>().ToList();
         }
 
+        // ADJUSTED: Removed .Take(5) to get ALL data for pagination
         private async Task<List<dynamic>> GetTopSellingProducts(DateTime startDate, DateTime endDate)
         {
             var topProducts = await _context.SalesDetails
-                .Where(sd => _context.Sales.Any(s => s.SaleID == sd.SaleID && s.TransactionDate >= startDate && s.TransactionDate < endDate))
+                .Where(sd => _context.Sales.Any(s => s.SaleID == sd.SaleID &&
+                       s.TransactionDate >= startDate && s.TransactionDate < endDate))
                 .Where(sd => sd.ItemID.HasValue && sd.ServiceType == null)
                 .Include(sd => sd.Item)
                 .ToListAsync();
@@ -252,9 +316,7 @@ namespace PrintTrack.Controllers
                 .ToList();
 
             if (!validItems.Any())
-            {
                 return new List<dynamic>();
-            }
 
             var result = validItems
                 .GroupBy(x => x.ItemID)
@@ -265,7 +327,6 @@ namespace PrintTrack.Controllers
                     TotalSold = g.Sum(x => x.Quantity)
                 })
                 .OrderByDescending(x => x.TotalSold)
-                .Take(5)
                 .Cast<dynamic>()
                 .ToList();
 
@@ -275,8 +336,8 @@ namespace PrintTrack.Controllers
         private async Task<List<dynamic>> GetTopServices(DateTime startDate, DateTime endDate)
         {
             var topServices = await _context.SalesDetails
-                .Where(sd => _context.Sales.Any(s => s.SaleID == sd.SaleID && 
-                       s.TransactionDate >= startDate && 
+                .Where(sd => _context.Sales.Any(s => s.SaleID == sd.SaleID &&
+                       s.TransactionDate >= startDate &&
                        s.TransactionDate < endDate))
                 .Where(sd => !string.IsNullOrEmpty(sd.ServiceType))
                 .GroupBy(sd => sd.ServiceType)
@@ -292,43 +353,60 @@ namespace PrintTrack.Controllers
             return topServices.Cast<dynamic>().ToList();
         }
 
-        public async Task<IActionResult> Forecast()
+        private async Task<string?> GetForecastDataAsync()
         {
             try
             {
-                var salesData = _context.Sales
+                var salesData = await _context.Sales
                     .GroupBy(s => s.TransactionDate.Date)
                     .Select(g => new
                     {
-                        ds = g.Key.ToString("yyyy-MM-dd"),
-                        y = g.Sum(x => x.TotalAmount)
-                    }).ToList();
+                        Date = g.Key,
+                        TotalSales = g.Sum(x => x.TotalAmount)
+                    })
+                    .OrderBy(x => x.Date)
+                    .ToListAsync();
 
-                var jsonData = JsonConvert.SerializeObject(salesData);
-                var client = _httpClientFactory.CreateClient("FoecastApi");
+                if (salesData.Count < 14)
+                {
+                    _logger.LogWarning(
+                        "Not enough historical sales data for forecasting. Only {Count} days available.",
+                        salesData.Count
+                    );
+                    return null;
+                }
+
+                var forecastInput = salesData
+                    .Select(x => new
+                    {
+                        ds = x.Date.ToString("yyyy-MM-dd"),
+                        y = x.TotalSales
+                    })
+                    .ToList();
+
+                var jsonData = JsonConvert.SerializeObject(forecastInput);
+                var client = _httpClientFactory.CreateClient("ForecastAPI");
                 var content = new StringContent(jsonData, Encoding.UTF8, "application/json");
-
                 var response = await client.PostAsync("forecast", content);
+                var responseBody = await response.Content.ReadAsStringAsync();
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    var body = await response.Content.ReadAsStringAsync();
-                    _logger.LogWarning("Forecast API returned {StatusCode}: {Body}", response.StatusCode, body);
-                    ViewBag.ForecastError = $"Forecast API returned {response.StatusCode}";
+                    _logger.LogWarning(
+                        "Forecast API returned {StatusCode}: {Response}",
+                        response.StatusCode,
+                        responseBody
+                    );
+                    return null;
                 }
-                else
-                {
-                    var result = await response.Content.ReadAsStringAsync();
-                    ViewBag.ForecastData = result;
-                }
+
+                return responseBody;
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error calling Forecast API");
-                ViewBag.ForecastError = "Unable to retrieve forecast data.";
+                return null;
             }
-
-            return View();
         }
 
         public IActionResult TopProducts()
@@ -350,6 +428,17 @@ namespace PrintTrack.Controllers
                 .ToList();
 
             return Json(topProducts);
+        }
+
+        // Generic pagination helper
+        private List<List<T>> PaginateData<T>(List<T> data, int pageSize)
+        {
+            var pages = new List<List<T>>();
+            for (int i = 0; i < data.Count; i += pageSize)
+            {
+                pages.Add(data.Skip(i).Take(pageSize).ToList());
+            }
+            return pages.Any() ? pages : new List<List<T>> { new List<T>() };
         }
     }
 }

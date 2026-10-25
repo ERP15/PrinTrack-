@@ -22,7 +22,7 @@ namespace PrintTrack.Controllers
 
         public IActionResult Dashboard()
         {
-            var allInventory = _context.Inventory.Include(i => i.Category).ToList();
+            var allInventory = _context.Inventory.Include(i => i.CategoryNavigation).ToList();
             var today = DateTime.Now;
             var thirtyDaysFromNow = today.AddDays(30);
 
@@ -90,61 +90,13 @@ namespace PrintTrack.Controllers
             return RedirectToAction("InventoryItems", "Inventory");
         }
 
-        public IActionResult Analytics()
-        {
-          
-            var lowStockItems = _context.Inventory
-                .Where(i => i.Quantity <= i.ReorderLevel)
-                .ToList();
-
-            
-            var topProducts = _context.SalesDetails
-                .GroupBy(s => s.ItemID)
-                .Select(g => new
-                {
-                    ItemID = g.Key,
-                    ItemName = g.First().Item.ItemName,
-                    TotalSold = g.Sum(x => x.Quantity)
-                })
-                .OrderByDescending(x => x.TotalSold)
-                .Take(5)
-                .ToList();
-
-            
-            var salesTrend = _context.Sales
-                .GroupBy(s => s.TransactionDate.Date)
-                .Select(g => new
-                {
-                    Date = g.Key,
-                    TotalSales = g.Sum(x => x.TotalAmount)
-                })
-                .OrderBy(x => x.Date)
-                .ToList();
-
-            
-            var inventoryDistribution = _context.Inventory
-                .GroupBy(i => i.Category)
-                .Select(g => new
-                {
-                    Category = g.Key,
-                    Count = g.Count()
-                })
-                .ToList();
-
-            ViewBag.LowStockItems = lowStockItems;
-            ViewBag.TopProducts = topProducts;
-            ViewBag.SalesTrend = salesTrend;
-            ViewBag.InventoryDistribution = inventoryDistribution;
-            return View("~/Views/Admin/Analytics.cshtml");
-        }
-
-        public IActionResult SalesReports(DateTime? startDate, DateTime? endDate)
+        public IActionResult SalesReports(DateTime? startDate, DateTime? endDate, string paymentMethod)
         {
 
             var querySales = _context.Sales
                 .Include(s => s.SalesDetails)
                 .ThenInclude(sd => sd.Item)
-                .ThenInclude(i => i.Category)
+                .ThenInclude(i => i.CategoryNavigation)
                 .Include(s => s.ProcessedByUser)
                 .AsQueryable();
 
@@ -159,6 +111,12 @@ namespace PrintTrack.Controllers
                 querySales = querySales.Where(s => s.TransactionDate <= endOfDay);
             }
 
+            if (!string.IsNullOrEmpty(paymentMethod))
+            {
+                querySales = querySales.Where(s => s.PaymentMethod == paymentMethod);
+            }
+
+
             if (!startDate.HasValue && !endDate.HasValue)
             {
                 ViewBag.Warning = "Please select a date range to filter the sales reports.";
@@ -171,10 +129,11 @@ namespace PrintTrack.Controllers
 
             ViewBag.StartDate = startDate;
             ViewBag.EndDate = endDate;
+            ViewBag.PaymentMethod = paymentMethod;
             return View("~/Views/Admin/SalesReports.cshtml", salesReports);
         }
 
-        public IActionResult SalesReportPDF(DateTime? startDate, DateTime? endDate)
+        public IActionResult SalesReportPDF(DateTime? startDate, DateTime? endDate, string paymentMethod)
         {
             var querySalesPDF = _context.Sales
                 .Include(s => s.SalesDetails)
@@ -198,6 +157,11 @@ namespace PrintTrack.Controllers
             {
                 ViewBag.Warning = "Please select a date range to filter the sales reports.";
             }
+            
+            if (!string.IsNullOrEmpty(paymentMethod))
+            {
+                querySalesPDF = querySalesPDF.Where(s => s.PaymentMethod == paymentMethod);
+            }
 
             var salesReports = querySalesPDF
                 .OrderByDescending(s => s.TransactionDate)
@@ -207,7 +171,8 @@ namespace PrintTrack.Controllers
             {
                 Sales = salesReports,
                 StartDate = startDate,
-                EndDate = endDate
+                EndDate = endDate,
+
             };
 
             return new Rotativa.AspNetCore.ViewAsPdf("~/Views/Admin/SalesReportPDF.cshtml", viewModel)
@@ -222,7 +187,7 @@ namespace PrintTrack.Controllers
         public IActionResult InventoryReports(string status, string category)
         {
             var queryInventory = _context.Inventory
-                .Include(i => i.Category)
+                .Include(i => i.CategoryNavigation)
                 .AsQueryable();
 
             if (!string.IsNullOrEmpty(status))
@@ -232,7 +197,7 @@ namespace PrintTrack.Controllers
 
             if (!string.IsNullOrEmpty(category))
             {
-                queryInventory = queryInventory.Where(i => i.Category != null && i.Category.CategoryName == category);
+                queryInventory = queryInventory.Where(i => i.Category != null && i.Category == category);
             }
             var inventoryReports = queryInventory
                                    .OrderBy(i => i.ItemName)
@@ -266,7 +231,7 @@ namespace PrintTrack.Controllers
                     PaymentStatus = s.PaymentStatus,
                     TransactionDate = s.TransactionDate,
                     // Calculate days AFTER fetching from database
-                    DaysOverdue = s.DueDate.HasValue && s.DueDate.Value.Date < DateTime.Now.Date
+                    DaysOverdue = s.PaymentStatus != "Paid" && s.DueDate.HasValue && s.DueDate.Value.Date < DateTime.Now.Date
                         ? (int)(DateTime.Now.Date - s.DueDate.Value.Date).TotalDays
                         : (int?)null,
                     DaysUntilDue = s.DueDate.HasValue && s.DueDate.Value.Date > DateTime.Now.Date
@@ -309,7 +274,7 @@ namespace PrintTrack.Controllers
 
 
         [HttpGet]
-        public async Task<IActionResult> ExportSalesToExcel(DateTime? startDate, DateTime? endDate)
+        public async Task<IActionResult> ExportSalesToExcel(DateTime? startDate, DateTime? endDate, string paymentMethod)
         {
             var querySales = _context.Sales
                 .Include(s => s.SalesDetails)
@@ -328,6 +293,10 @@ namespace PrintTrack.Controllers
             {
                 var endOfDay = endDate.Value.Date.AddDays(1).AddTicks(-1);
                 querySales = querySales.Where(s => s.TransactionDate <= endOfDay);
+            }
+            if (!string.IsNullOrEmpty(paymentMethod))
+            {
+                querySales = querySales.Where(s => s.PaymentMethod == paymentMethod);
             }
 
             var sales = await querySales.OrderByDescending(s => s.TransactionDate).ToListAsync();
@@ -369,7 +338,7 @@ namespace PrintTrack.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> ExportSalesToCsv(DateTime? startDate, DateTime? endDate)
+        public async Task<IActionResult> ExportSalesToCsv(DateTime? startDate, DateTime? endDate, string paymentMethod)
         {
             var querySales = _context.Sales
                 .Include(s => s.SalesDetails)
@@ -390,6 +359,12 @@ namespace PrintTrack.Controllers
                 querySales = querySales.Where(s => s.TransactionDate <= endOfDay);
             }
 
+            // Apply payment method filtering
+            if (!string.IsNullOrEmpty(paymentMethod))
+            {
+                querySales = querySales.Where(s => s.PaymentMethod == paymentMethod);
+            }
+
             var sales = await querySales.OrderByDescending(s => s.TransactionDate).ToListAsync();
 
             var csv = new StringBuilder();
@@ -400,8 +375,9 @@ namespace PrintTrack.Controllers
                 csv.AppendLine($"\"{sale.SaleID}\",\"{sale.TransactionDate:yyyy-MM-dd HH:mm:ss}\",\"{sale.TotalAmount}\",\"{sale.ProcessedByUser?.username ?? "N/A"}\",\"{sale.PaymentMethod}\",\"{sale.PaymentStatus}\",\"{sale.ClientName ?? "N/A"}\"");
             }
 
-            var bytes = Encoding.UTF8.GetBytes(csv.ToString());
-            return File(bytes, "text/csv", $"Sales_{DateTime.Now:yyyyMMddHHmmss}.csv");
+            var contentType = "text/csv";
+            var fileName = $"Sales_{DateTime.Now:yyyyMMddHHmmss}.csv";
+            return File(Encoding.UTF8.GetBytes(csv.ToString()), contentType, fileName);
         }
 
 
@@ -450,20 +426,29 @@ namespace PrintTrack.Controllers
             {
                 return NotFound();
             }
-
-            existingUser.username = updateUser.username;
-            existingUser.user_email = updateUser.user_email;
-            existingUser.user_role = updateUser.user_role;
-
-            // Only update password when a new password is provided
-            if (!string.IsNullOrWhiteSpace(updateUser.password))
+            try
             {
-                existingUser.password = BCrypt.Net.BCrypt.HashPassword(updateUser.password);
+                existingUser.username = updateUser.username;
+                existingUser.user_email = updateUser.user_email;
+                existingUser.user_role = updateUser.user_role;
+
+                // Only update password when a new password is provided
+                if (!string.IsNullOrWhiteSpace(updateUser.password))
+                {
+                    existingUser.password = BCrypt.Net.BCrypt.HashPassword(updateUser.password);
+                }
+
+                _context.SaveChanges();
+
+                return RedirectToAction(nameof(User_Management));
+
             }
-
-            _context.SaveChanges();
-
-            return RedirectToAction(nameof(User_Management));
+            catch 
+            {
+                ModelState.AddModelError(string.Empty, "An error occurred while updating the user.");
+                return View("~/Views/Admin/User_Management/EditUser.cshtml", updateUser);
+            }
+         
         }
 
        

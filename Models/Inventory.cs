@@ -21,7 +21,10 @@ namespace PrintTrack.Models
 
         public string? Layer { get; set; }
 
-        public Category? Category { get; set; }
+        [StringLength(50)]
+        public string? Category { get; set; }
+
+        public Category? CategoryNavigation { get; set; }
 
         [Required(ErrorMessage = "Quantity is required.")]
         [Range(0, 999999, ErrorMessage = "Quantity must be between 0 and 999,999.")]

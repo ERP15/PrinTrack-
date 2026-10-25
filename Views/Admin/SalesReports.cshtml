@@ -12,7 +12,7 @@
             <div class="card shadow-sm">
                 <div class="card-body">
                     <form method="get" class="row g-3">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <label class="form-label">Start Date</label>
                             <input type="date"
                                    id="startDate"
@@ -21,13 +21,23 @@
                                    class="form-control" />
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <label class="form-label">End Date</label>
                             <input type="date"
                                    id="endDate"
                                    name="endDate"
                                    value="@(ViewBag.EndDate != null ? ((DateTime)ViewBag.EndDate).ToString("yyyy-MM-dd") : "")"
                                    class="form-control" />
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Payment Method</label>
+                            <select name="paymentMethod" class="form-control">
+                                <option value="">All Payment Methods</option>
+                                <option value="Cash" selected=@(ViewBag.PaymentMethod == "Cash" ? "selected" : "")>Cash</option>
+                                <option value="GCash" selected=@(ViewBag.PaymentMethod == "GCash" ? "selected" : "")>GCash</option>
+                                <option value="Credit" selected=@(ViewBag.PaymentMethod == "Credit" ? "selected" : "")>Credit</option>
+                            </select>
                         </div>
 
                         <div class="col-md-6 d-grid">
@@ -45,7 +55,7 @@
                         </div>
 
                         <div class="col-md-6 d-grid">
-                            <a href="@Url.Action("ExportSalesToExcel", "Admin", new { startDate = ViewBag.StartDate?.ToString("yyyy-MM-dd"), endDate = ViewBag.EndDate?.ToString("yyyy-MM-dd") })" 
+                            <a href="@Url.Action("ExportSalesToExcel", "Admin", new { startDate = ViewBag.StartDate?.ToString("yyyy-MM-dd"), endDate = ViewBag.EndDate?.ToString("yyyy-MM-dd"), paymentMethod = ViewBag.PaymentMethod })" 
                                class="btn btn-success">
                                 <i class="fa-solid fa-file-excel me-1"></i>
                                 Export to Excel
@@ -53,7 +63,7 @@
                         </div>
 
                         <div class="col-md-6 d-grid">
-                            <a href="@Url.Action("ExportSalesToCsv", "Admin", new { startDate = ViewBag.StartDate?.ToString("yyyy-MM-dd"), endDate = ViewBag.EndDate?.ToString("yyyy-MM-dd") })" 
+                            <a href="@Url.Action("ExportSalesToCsv", "Admin", new { startDate = ViewBag.StartDate?.ToString("yyyy-MM-dd"), endDate = ViewBag.EndDate?.ToString("yyyy-MM-dd"), paymentMethod = ViewBag.PaymentMethod })" 
                                class="btn btn-success">
                                 <i class="fa-solid fa-file-csv me-1"></i>
                                 Export to CSV
@@ -106,7 +116,7 @@
                             <td>
                                 @if (detail.Item?.Category != null)
                                 {
-                                    @detail.Item.Category.CategoryName
+                                    @detail.Item.Category
                                 }
                                 else if (!string.IsNullOrEmpty(detail.ServiceType))
                                 {
