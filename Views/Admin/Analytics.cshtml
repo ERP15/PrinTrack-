@@ -1,28 +1,28 @@
-﻿@using System.Text.Json
-@{
+﻿@{
     ViewData["Title"] = "Analytics Dashboard";
-    
-    // Keep existing data
+
+    // Cast to IEnumerable<dynamic> to avoid runtime binder issues with List<Dictionary<string, object>>
     var salesTrend = (IEnumerable<dynamic>?)ViewBag.SalesTrend ?? new List<dynamic>();
     var inventoryDistribution = (IEnumerable<dynamic>?)ViewBag.InventoryDistribution ?? new List<dynamic>();
     var lowStockItems = (IEnumerable<dynamic>?)ViewBag.LowStockItems ?? new List<dynamic>();
     var topProducts = (IEnumerable<dynamic>?)ViewBag.TopProducts ?? new List<dynamic>();
-    
-    // New data from improved dashboard (optional)
-    var serviceBreakdown = (List<dynamic>?)ViewBag.ServiceBreakdown ?? new List<dynamic>();
-    var paperConsumption = (List<dynamic>?)ViewBag.PaperConsumption ?? new List<dynamic>();
-    var topServices = (List<dynamic>?)ViewBag.TopServices ?? new List<dynamic>();
-    
-    // Pre-calculate selected period for filter bar
+
+    var serviceBreakdown = (IEnumerable<dynamic>?)ViewBag.ServiceBreakdown ?? new List<dynamic>();
+    var paperConsumption = (IEnumerable<dynamic>?)ViewBag.PaperConsumption ?? new List<dynamic>();
+    var topServices = (IEnumerable<dynamic>?)ViewBag.TopServices ?? new List<dynamic>();
+
+    var salesTrendJson = ViewBag.SalesTrendJson as string ?? "[]";
+    var serviceBreakdownJson = ViewBag.ServiceBreakdownJson as string ?? "[]";
+    var inventoryDistributionJson = ViewBag.InventoryDistributionJson as string ?? "[]";
+
     var selectedPeriod = ViewBag.SelectedPeriod as string ?? "today";
     var isToday = selectedPeriod == "today";
     var isWeek = selectedPeriod == "week";
     var isMonth = selectedPeriod == "month";
     var isCustom = selectedPeriod == "custom";
-    
-    // Calculate max for paper consumption bar scaling
-    var maxPaperConsumption = paperConsumption.Count > 0 
-        ? paperConsumption.Max(x => (int)x.TotalQuantity) 
+
+    var maxPaperConsumption = paperConsumption.Count() > 0
+        ? paperConsumption.Max(x => (int)x.TotalQuantity)
         : 0;
 }
 
@@ -38,22 +38,28 @@
     @if (ViewBag.SelectedPeriod != null)
     {
         <div class="filter-bar">
-            <form method="get" action="" class="d-flex gap-2 flex-wrap align-items-center w-100">
-                <select name="period" class="form-control" style="max-width: 150px;">
-                    <option value="today" selected="@isToday">Today</option>
-                    <option value="week" selected="@isWeek">Last 7 Days</option>
-                    <option value="month" selected="@isMonth">Last Month</option>
-                    <option value="custom" selected="@isCustom">Custom Range</option>
+            <form method="get" action="@Url.Action("AnalyticDashboard", "Analytics")" class="d-flex gap-2 flex-wrap align-items-center w-100">
+                <select id="periodFilter" name="period" class="form-control" style="max-width: 150px;">
+                    <option value="today" selected="@(isToday ? "selected" : null)">Today</option>
+                    <option value="week" selected="@(isWeek ? "selected" : null)">Last 7 Days</option>
+                    <option value="month" selected="@(isMonth ? "selected" : null)">Last Month</option>
+                    <option value="custom" selected="@(isCustom ? "selected" : null)">Custom Range</option>
                 </select>
 
                 <span class="text-muted">From</span>
-                <input type="date" name="startDate" class="form-control" style="max-width: 150px;" value="@ViewBag.StartDate" />
+
+                <input type="date" id="startDate" name="startDate" class="form-control" style="max-width: 150px;" value="@ViewBag.StartDate" />
 
                 <span class="text-muted">To</span>
-                <input type="date" name="endDate" class="form-control" style="max-width: 150px;" value="@ViewBag.EndDate" />
+
+                <input type="date" id="endDate" name="endDate" class="form-control" style="max-width: 150px;" value="@ViewBag.EndDate" />
 
                 <button type="submit" class="btn btn-primary">
                     <i class="fas fa-check-circle"></i> Apply
+                </button>
+
+                <button type="button" class="btn btn-primary" onclick="exportPDF()">
+                    <i class="fas fa-file-pdf"></i> Export PDF
                 </button>
             </form>
         </div>
@@ -92,10 +98,48 @@
             </div>
         </div>
 
+        <!-- 30-Day Sales Forecast -->
+        <div class="chart-wrapper">
+            <div class="analytics-card-header">
+                <div>
+                    <h3><i class="fas fa-chart-line"></i> 30-Day Sales Forecast</h3>
+                    <p>Estimated future sales based on historical sales patterns.</p>
+                </div>
+                <div class="forecast-status">
+                    @if (ViewBag.ForecastError != null)
+                    {
+                        <span class="forecast-error-status">
+                            <i class="fas fa-triangle-exclamation"></i> Forecast unavailable
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="forecast-success-status">
+                            <i class="fas fa-check-circle"></i> Forecast generated
+                        </span>
+                    }
+                </div>
+            </div>
+
+            @if (ViewBag.ForecastError != null)
+            {
+                <div class="forecast-message">
+                    <i class="fas fa-circle-exclamation"></i>
+                    @ViewBag.ForecastError
+                </div>
+            }
+            else
+            {
+                <div class="forecast-chart-container">
+                    <canvas id="forecastChart"></canvas>
+                </div>
+            }
+        </div>
+
         <!-- Service Breakdown -->
         <div class="chart-wrapper">
             <h3 class="chart-title">
-                @if (serviceBreakdown.Count > 0)
+                @if (serviceBreakdown.Count() > 0)
                 {
                     <span><i class="fas fa-chart-pie"></i> Service Breakdown</span>
                 }
@@ -113,7 +157,7 @@
     <!-- Data Tables Row -->
     <div class="grid-2">
         <!-- Paper Consumption -->
-        @if (paperConsumption.Count > 0)
+        @if (paperConsumption.Count() > 0)
         {
             <div class="chart-wrapper">
                 <h3 class="chart-title"><i class="fas fa-sheet-plastic"></i> Paper Consumption</h3>
@@ -215,7 +259,7 @@
         </div>
 
         <!-- Top Services -->
-        @if (topServices.Count > 0)
+        @if (topServices.Count() > 0)
         {
             <div class="chart-wrapper">
                 <h3 class="chart-title"><i class="fas fa-cog"></i> Top Services</h3>
@@ -243,123 +287,286 @@
 </div>
 
 @section Scripts {
-<script>
-    // Sales Trend Chart
-    const salesLabels = @Html.Raw(JsonSerializer.Serialize(((IEnumerable<dynamic>)ViewBag.SalesTrend ?? new List<dynamic>()).Select(x => x.Date.ToString("MMM dd"))));
-    const salesData = @Html.Raw(JsonSerializer.Serialize(((IEnumerable<dynamic>)ViewBag.SalesTrend ?? new List<dynamic>()).Select(x => x.TotalSales)));
+    <script>
+        const salesTrendData = @Html.Raw(ViewBag.SalesTrendJson ?? "[]");
+        const serviceBreakdownData = @Html.Raw(ViewBag.ServiceBreakdownJson ?? "[]");
+        const inventoryDistributionData = @Html.Raw(ViewBag.InventoryDistributionJson ?? "[]");
 
-    if (typeof Chart === 'undefined') {
-        console.error('Chart.js is not loaded. Ensure the layout includes Chart.js.');
-    } else {
-        try {
-            const salesCanvas = document.getElementById('salesChart');
-            if (salesCanvas && salesLabels.length > 0) {
-                new Chart(salesCanvas, {
-                    type: 'line',
-                    data: {
-                        labels: salesLabels,
-                        datasets: [{
-                            label: 'Sales (₱)',
-                            data: salesData,
-                            borderColor: 'rgb(59, 130, 246)',
-                            backgroundColor: 'rgba(59, 130, 246, 0.08)',
-                            borderWidth: 2.5,
-                            fill: true,
-                            tension: 0.4,
-                            pointRadius: 4,
-                            pointBackgroundColor: 'rgb(59, 130, 246)',
-                            pointBorderColor: '#fff',
-                            pointBorderWidth: 2,
-                            pointHoverRadius: 6
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: {
-                                display: true,
-                                position: 'top',
-                                labels: {
-                                    font: { family: "'Poppins', sans-serif", size: 12 },
-                                    padding: 15,
-                                    usePointStyle: true
+        if (typeof Chart === 'undefined') {
+            console.error('Chart.js is not loaded. Ensure the layout includes Chart.js.');
+        } else {
+            try {
+                // Sales Trend Chart
+                if (salesTrendData.length > 0) {
+                    const salesLabels = salesTrendData.map(x => new Date(x.Date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+                    const salesValues = salesTrendData.map(x => x.TotalSales);
+
+                    const salesCanvas = document.getElementById('salesChart');
+                    if (salesCanvas) {
+                        new Chart(salesCanvas, {
+                            type: 'line',
+                            data: {
+                                labels: salesLabels,
+                                datasets: [{
+                                    label: 'Sales (₱)',
+                                    data: salesValues,
+                                    borderColor: 'rgb(59, 130, 246)',
+                                    backgroundColor: 'rgba(59, 130, 246, 0.08)',
+                                    borderWidth: 2.5,
+                                    fill: true,
+                                    tension: 0.4,
+                                    pointRadius: 4,
+                                    pointBackgroundColor: 'rgb(59, 130, 246)',
+                                    pointBorderColor: '#fff',
+                                    pointBorderWidth: 2,
+                                    pointHoverRadius: 6
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    legend: {
+                                        display: true,
+                                        position: 'top',
+                                        labels: {
+                                            font: { family: "'Poppins', sans-serif", size: 12 },
+                                            padding: 15,
+                                            usePointStyle: true
+                                        }
+                                    }
+                                },
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        grid: {
+                                            color: 'rgba(0, 0, 0, 0.05)',
+                                            drawBorder: false
+                                        },
+                                        ticks: {
+                                            callback: function(value) {
+                                                return '₱' + value.toLocaleString();
+                                            },
+                                            font: { family: "'Poppins', sans-serif" }
+                                        }
+                                    },
+                                    x: {
+                                        grid: {
+                                            display: false
+                                        },
+                                        ticks: {
+                                            font: { family: "'Poppins', sans-serif" }
+                                        }
+                                    }
                                 }
+                            }
+                        });
+                    }
+                }
+
+                // Category Chart (Service Breakdown or Inventory Categories)
+                const useServiceBreakdown = serviceBreakdownData.length > 0;
+                const categoryData = useServiceBreakdown ? serviceBreakdownData : inventoryDistributionData;
+
+                if (categoryData.length > 0) {
+                    const categoryLabels = useServiceBreakdown
+                        ? categoryData.map(x => x.ServiceType)
+                        : categoryData.map(x => x.Category);
+
+                    const categoryValues = categoryData.map(x => useServiceBreakdown ? x.Count : x.TotalQuantity);
+
+                    const categoryCanvas = document.getElementById('categoryChart');
+                    if (categoryCanvas) {
+                        const colors = ['rgb(59, 130, 246)', 'rgb(16, 185, 129)', 'rgb(245, 158, 11)', 'rgb(139, 92, 246)', 'rgb(239, 68, 68)'];
+                        new Chart(categoryCanvas, {
+                            type: 'doughnut',
+                            data: {
+                                labels: categoryLabels,
+                                datasets: [{
+                                    data: categoryValues,
+                                    backgroundColor: colors.slice(0, categoryLabels.length),
+                                    borderColor: '#fff',
+                                    borderWidth: 2
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    legend: {
+                                        position: 'bottom',
+                                        labels: {
+                                            font: { family: "'Poppins', sans-serif", size: 12 },
+                                            padding: 15,
+                                            usePointStyle: true
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                    }
+                }
+            } catch (err) {
+                console.error('Failed creating charts:', err);
+            }
+        }
+
+        // 30-Day Sales Forecast
+        document.addEventListener('DOMContentLoaded', function () {
+            const forecastData = @Html.Raw(ViewBag.ForecastData ?? "[]");
+
+            if (!forecastData || forecastData.length === 0) {
+                console.warn("No forecast data available.");
+                return;
+            }
+
+            const forecastLabels = forecastData.map(item => {
+                const date = new Date(item.ds);
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            });
+
+            const forecastValues = forecastData.map(item => Number(item.yhat) || 0);
+            const lowerValues = forecastData.map(item => Number(item.yhat_lower) || 0);
+            const upperValues = forecastData.map(item => Number(item.yhat_upper) || 0);
+
+            const canvas = document.getElementById('forecastChart');
+
+            if (!canvas) {
+                console.error("forecastChart canvas not found.");
+                return;
+            }
+
+            new Chart(canvas, {
+                type: 'line',
+                data: {
+                    labels: forecastLabels,
+                    datasets: [
+                        {
+                            label: 'Upper Estimate',
+                            data: upperValues,
+                            borderColor: 'rgba(37, 99, 235, 0.15)',
+                            backgroundColor: 'rgba(37, 99, 235, 0.08)',
+                            borderWidth: 1,
+                            pointRadius: 0,
+                            fill: false,
+                            tension: 0.35
+                        },
+                        {
+                            label: 'Lower Estimate',
+                            data: lowerValues,
+                            borderColor: 'rgba(37, 99, 235, 0.15)',
+                            backgroundColor: 'rgba(37, 99, 235, 0.08)',
+                            borderWidth: 1,
+                            pointRadius: 0,
+                            fill: '-1',
+                            tension: 0.35
+                        },
+                        {
+                            label: 'Forecasted Sales',
+                            data: forecastValues,
+                            borderColor: '#2563eb',
+                            backgroundColor: 'rgba(37, 99, 235, 0.10)',
+                            borderWidth: 3,
+                            pointRadius: 3,
+                            pointHoverRadius: 6,
+                            fill: false,
+                            tension: 0.35
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function (context) {
+                                    const value = Number(context.raw);
+                                    return context.dataset.label + ': ₱' + value.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Date'
+                            },
+                            ticks: {
+                                maxTicksLimit: 10
                             }
                         },
-                        scales: {
-                            y: {
-                                beginAtZero: true,
-                                grid: {
-                                    color: 'rgba(0, 0, 0, 0.05)',
-                                    drawBorder: false
-                                },
-                                ticks: {
-                                    callback: function(value) {
-                                        return '₱' + value.toLocaleString();
-                                    },
-                                    font: { family: "'Poppins', sans-serif" }
-                                }
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Sales (₱)'
                             },
-                            x: {
-                                grid: {
-                                    display: false
-                                },
-                                ticks: {
-                                    font: { family: "'Poppins', sans-serif" }
+                            ticks: {
+                                callback: function (value) {
+                                    return '₱' + Number(value).toLocaleString('en-PH');
                                 }
                             }
                         }
                     }
-                });
+                }
+            });
+        });
+    </script>
+
+    <!-- PDF Export Handler -->
+    <script>
+        function exportPDF() {
+            const periodElement = document.getElementById("periodFilter");
+            const startDateElement = document.getElementById("startDate");
+            const endDateElement = document.getElementById("endDate");
+
+            if (!periodElement) {
+                console.error("Period filter not found.");
+                return;
             }
 
-            // Category Chart (Service Breakdown or Inventory Categories)
-            const categoryLabels = @Html.Raw(JsonSerializer.Serialize(
-                ((List<dynamic>?)ViewBag.ServiceBreakdown ?? new List<dynamic>()).Count > 0
-                    ? ((List<dynamic>)ViewBag.ServiceBreakdown).Select(x => ((dynamic)x).ServiceType)
-                    : ((IEnumerable<dynamic>?)ViewBag.InventoryDistribution ?? new List<dynamic>()).Select(x => x.Category?.CategoryName)
-            ));
-            
-            const categoryData = @Html.Raw(JsonSerializer.Serialize(
-                ((List<dynamic>?)ViewBag.ServiceBreakdown ?? new List<dynamic>()).Count > 0
-                    ? ((List<dynamic>)ViewBag.ServiceBreakdown).Select(x => ((dynamic)x).Count)
-                    : ((IEnumerable<dynamic>?)ViewBag.InventoryDistribution ?? new List<dynamic>()).Select(x => x.Count)
-            ));
+            const period = periodElement.value;
+            const startDate = startDateElement?.value || "";
+            const endDate = endDateElement?.value || "";
 
-            const categoryCanvas = document.getElementById('categoryChart');
-            if (categoryCanvas && categoryLabels.length > 0) {
-                const colors = ['rgb(59, 130, 246)', 'rgb(16, 185, 129)', 'rgb(245, 158, 11)', 'rgb(139, 92, 246)', 'rgb(239, 68, 68)'];
-                new Chart(categoryCanvas, {
-                    type: 'doughnut',
-                    data: {
-                        labels: categoryLabels,
-                        datasets: [{
-                            data: categoryData,
-                            backgroundColor: colors.slice(0, categoryLabels.length),
-                            borderColor: '#fff',
-                            borderWidth: 2
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: {
-                                position: 'bottom',
-                                labels: {
-                                    font: { family: "'Poppins', sans-serif", size: 12 },
-                                    padding: 15,
-                                    usePointStyle: true
-                                }
-                            }
-                        }
-                    }
-                });
+            if (period === "custom") {
+                if (!startDate || !endDate) {
+                    alert("Please select both start and end dates for custom range.");
+                    return;
+                }
+
+                if (startDate > endDate) {
+                    alert("Start date must be before end date.");
+                    return;
+                }
             }
-        } catch (err) {
-            console.error('Failed creating charts:', err);
+
+            const baseUrl = '@Url.Action("ExportAnalyticsToPDF", "Analytics")';
+            const params = new URLSearchParams();
+
+            params.append("period", period);
+
+            if (startDate) {
+                params.append("startDate", startDate);
+            }
+
+            if (endDate) {
+                params.append("endDate", endDate);
+            }
+
+            const exportUrl = `${baseUrl}?${params.toString()}`;
+
+            window.location.href = exportUrl;
         }
-    }
-</script>
+    </script>
 }

@@ -111,7 +111,7 @@
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="overdue-tab" data-bs-toggle="tab" data-bs-target="#overdue" type="button" role="tab">
                 <i class="fa-solid fa-triangle-exclamation me-2" style="color:#1E3A5F"></i>
-                Overdue (<span id="overdueCount">@Model.Count(x => x.DaysOverdue.HasValue && x.DaysOverdue > 0)</span>)
+                Overdue (<span id="overdueCount">@Model.Count(x => x.DaysOverdue.HasValue && x.DaysOverdue > 0 && x.PaymentStatus != "Paid")</span>)
             </button>
         </li>
     </ul>
@@ -320,7 +320,7 @@
         <!-- Overdue Tab -->
         <div class="tab-pane fade" id="overdue" role="tabpanel">
             @{
-                var overdueSales = Model.Where(x => x.DaysOverdue.HasValue && x.DaysOverdue > 0).ToList();
+                var overdueSales = Model.Where(x => x.DaysOverdue.HasValue && x.DaysOverdue > 0 && x.PaymentStatus != "Paid").ToList();
             }
             @if (overdueSales.Count > 0)
             {

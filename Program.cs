@@ -1,4 +1,5 @@
-using System.Threading.RateLimiting;
+﻿using System.Threading.RateLimiting;
+using System.Diagnostics;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
@@ -47,6 +48,10 @@ builder.Services.AddDbContext<ApplicationDBContext>(options =>
 
 // DI
 builder.Services.AddScoped<IEmailServices, EmailServices>();
+builder.Services.AddScoped<IMFAService, MFAServices>();
+builder.Services.AddScoped<IDatabaseBackupService, DatabaseBackupService>();
+builder.Services.AddHttpClient<DatabaseBackupService>();
+builder.Services.AddMemoryCache();
 
 // Authentication (cookie)
 builder.Services
@@ -61,23 +66,103 @@ builder.Services
         options.Cookie.SameSite = SameSiteMode.Strict; // stricter
         options.SlidingExpiration = true;
         options.ExpireTimeSpan = TimeSpan.FromHours(2);
-        // Consider: options.TicketDataFormat = ... for custom data protection store
     });
 
 builder.Services.AddAuthorization();
 
 // HTTP client registration (limit timeout kept)
-builder.Services.AddHttpClient("ForecastApi", c =>
+builder.Services.AddHttpClient("ForecastAPI", c =>
 {
-    var baseUrl = builder.Configuration["ForecastApi:BaseUrl"] ?? "https://localhost:5001/";
+    var baseUrl = builder.Configuration["ForecastApi:BaseUrl"] ?? "https://localhost:5000/";
     c.BaseAddress = new Uri(baseUrl);
     c.Timeout = TimeSpan.FromSeconds(30);
 });
 
-// Antiforgery is used via [ValidateAntiForgeryToken] on POSTs � keep using it.
+// Antiforgery is used via [ValidateAntiForgeryToken] on POSTs — keep using it.
 // Optionally register a global antiforgery policy here.
 
 var app = builder.Build();
+var pythonExcutable = GetPythonExecutable();
+
+var pythonAPIPath = Path.Combine(AppContext.BaseDirectory,"..","..","..","PythonAPI","app.py");
+
+var pythonProcess = new Process
+{
+    StartInfo = new ProcessStartInfo
+    {
+        FileName = pythonExcutable,
+        Arguments = $"\"{pythonAPIPath}\"",
+        WorkingDirectory = Path.GetDirectoryName(pythonAPIPath),
+        UseShellExecute = false,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        CreateNoWindow = true
+    }
+
+};
+
+try
+{
+    if (File.Exists(pythonAPIPath))
+    { 
+        pythonProcess.OutputDataReceived += (sender, args) =>
+        { 
+            if (!string.IsNullOrEmpty(args.Data))
+            {
+                Console.WriteLine($"[PythonAPI] {args.Data}");
+            }
+        
+        };
+    
+        pythonProcess.ErrorDataReceived += (sender, args) =>
+        {
+            if (!string.IsNullOrEmpty(args.Data))
+            {
+                Console.WriteLine($"[PythonAPI][Error] {args.Data}");
+            }
+        };
+
+        pythonProcess.Start();
+        pythonProcess.BeginOutputReadLine();
+        pythonProcess.BeginErrorReadLine();
+        Console.WriteLine("ForecastAPI started successfully.");
+
+        var appLifeTime = app.Services.GetRequiredService<IHostApplicationLifetime>();
+        appLifeTime.ApplicationStopping.Register(() =>
+        {
+            try
+            {
+                if (!pythonProcess.HasExited)
+                {
+                    pythonProcess.Kill();
+                    pythonProcess.WaitForExit(5000);
+                    Console.WriteLine("PythonAPI process terminated.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error terminating PythonAPI process: {ex.Message}");
+            }
+            finally
+            {
+                pythonProcess.Dispose();
+            }
+
+        });
+
+
+    }
+    else
+    {
+        Console.WriteLine($"PythonAPI script not found at {pythonAPIPath}. Please ensure the path is correct.");
+    }
+}
+
+catch (Exception ex)
+{  
+    Console.WriteLine($"Failed to start PythonAPI: {ex.Message}");
+}
+
 
 // ---------- Middleware pipeline ----------
 
@@ -90,7 +175,21 @@ app.UseForwardedHeaders(new ForwardedHeadersOptions
 // Production-only hardening
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
+    app.UseExceptionHandler(exceptionHandlerApp =>
+    {
+        exceptionHandlerApp.Run(async context =>
+        {
+            context.Response.ContentType = "text/html";
+            var exceptionHandlerPathFeature = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerPathFeature>();
+            var statusCode = context.Response.StatusCode;
+
+            // Redirect to error page with status code
+            context.Response.Redirect($"/Home/Error?statusCode={statusCode}");
+            await Task.CompletedTask;
+        });
+    });
+
+    app.UseStatusCodePagesWithReExecute("/Home/Error", "?statusCode={0}");
     app.UseHsts();
 }
 
@@ -123,4 +222,65 @@ app.MapControllerRoute(
 
 RotativaConfiguration.Setup(app.Environment.WebRootPath, "Rotativa");
 
-app.Run();
+try
+{
+    app.Run();
+}
+finally
+{
+    try { 
+        if (!pythonProcess.HasExited)
+        {
+            pythonProcess.Kill();
+            pythonProcess.WaitForExit();
+            Console.WriteLine("PythonAPI process terminated.");
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"Error terminating PythonAPI process: {ex.Message}");
+    }
+
+    pythonProcess.Dispose();
+
+}
+
+static string GetPythonExecutable()
+{
+    // Try environment variable first
+    var pythonPath = Environment.GetEnvironmentVariable("PYTHON_PATH");
+    if (!string.IsNullOrEmpty(pythonPath) && File.Exists(pythonPath))
+    {
+        return pythonPath;
+    }
+
+    // Try common installation paths
+    string[] commonPaths = new[]
+    {
+        "python",  // System PATH
+        "python3",  // System PATH
+        Environment.ExpandEnvironmentVariables(@"%APPDATA%\Python\Python312\python.exe"),
+        Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\Python312\python.exe"),
+        Environment.ExpandEnvironmentVariables(@"%ProgramFiles(x86)%\Python312\python.exe"),
+        Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Programs\Python\Python312\python.exe"),
+    };
+
+    foreach (var path in commonPaths)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                Console.WriteLine($"Found Python at: {path}");
+                return path;
+            }
+        }
+        catch
+        {
+            // Continue to next path
+        }
+    }
+
+    Console.WriteLine("Python not found in common locations, using 'python' from PATH");
+    return "python";
+}

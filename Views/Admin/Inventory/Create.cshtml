@@ -13,7 +13,7 @@
     </div>
 
     <div class="mb-3">
-        <label asp-for="CategoryID">Category</label>
+        <label asp-for="CategoryID">Category <span class="text-danger">*</span></label>
         <select asp-for="CategoryID" id="CategoryID" class="form-control" asp-items="@(new SelectList(ViewBag.Categories, "CategoryID", "CategoryName"))">
             <option value="">-- Select Category --</option>
         </select>
@@ -61,7 +61,12 @@
 
     <div class="mb-3">
         <label asp-for="Unit">Unit</label>
-        <input asp-for="Unit" class="form-control" />
+        <select asp-for="Unit" class="form-control">
+            <option value="">-- Select Unit --</option>
+            <option>Ream</option>
+            <option>Pack</option>
+            <option>Roll</option>
+        </select>
         <span asp-validation-for="Unit" class="text-danger"></span>
     </div>
 
@@ -78,13 +83,13 @@
         </label>
         <input id="ReorderLevelInput"
                name="ReorderLevel"
-               class="form-control" 
-               type="number" 
-               min="0" 
+               class="form-control"
+               type="number"
+               min="0"
                step="1"
                placeholder="Leave empty for auto-calculation (20% of quantity)" />
         <small class="form-text text-muted">
-            <strong>Leave empty</strong> to automatically set reorder level to 20% of quantity.<br/>
+            <strong>Leave empty</strong> to automatically set reorder level to 20% of quantity.<br />
             <strong>Or enter a custom value</strong> if you want to manually set a specific reorder level.
         </small>
     </div>
@@ -94,7 +99,9 @@
 </form>
 
 @section Scripts {
-    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
 
     <script>
         // Layer options passed from controller
@@ -105,15 +112,15 @@
 
         categorySelect.addEventListener('change', function() {
             var selectedText = this.options[this.selectedIndex].text;
-            
+
             // Clear existing options
             layerSelect.innerHTML = '<option value="">-- Select Layer --</option>';
-            
+
             // Check if this category has layer options
             if (layerOptions[selectedText] && layerOptions[selectedText].length > 0) {
                 // Show the layer div
                 layerDiv.style.display = 'block';
-                
+
                 // Add layer options
                 layerOptions[selectedText].forEach(function(layer) {
                     var option = document.createElement('option');

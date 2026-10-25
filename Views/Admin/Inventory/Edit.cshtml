@@ -1,4 +1,5 @@
 ﻿@model PrintTrack.Models.Inventory
+@using System.Text.Json
 
 @{
     ViewData["Title"] = "Edit Inventory Item";
@@ -21,7 +22,7 @@
 
     <div class="mb-3">
         <label>Category</label>
-        <input type="text" class="form-control" value="@Model.Category?.CategoryName" disabled />
+        <input type="text" class="form-control" value="@Model.Category" disabled />
     </div>
 
     <div class="mb-3">
@@ -65,7 +66,12 @@
 
     <div class="mb-3">
         <label asp-for="Unit">Unit</label>
-        <input asp-for="Unit" class="form-control" />
+        <select asp-for="Unit" class="form-control">
+            <option value="">-- Select Unit --</option>
+            <option>Ream</option>
+            <option>Pack</option>
+            <option>Roll</option>
+        </select>
         <span asp-validation-for="Unit" class="text-danger"></span>
     </div>
 
@@ -99,11 +105,11 @@
         <small class="form-text text-muted">
             @if (Model.IsReorderLevelManuallySet)
             {
-                <strong>✓ Current Mode: Manual</strong> 
+                <strong>Current Mode: Manual</strong> 
             }
             else
             {
-                <strong>✓ Current Mode: Auto</strong> 
+                <strong>Current Mode: Auto</strong> 
             }
         </small>
     </div>
@@ -120,11 +126,13 @@
 
 @section Scripts {
     @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
-
+    @{
+		var layerData = ViewBag.LayerOptions as Dictionary<string, List<string>>;
+    }
     <script>
         // Layer options passed from controller
-        var layerOptions = @Html.Raw(Json.Serialize(ViewBag.LayerOptions ?? new Dictionary<string, List<string>>()));
-        var categoryName = "@Model.Category?.CategoryName";
+        var layerOptions = @Html.Raw(JsonSerializer.Serialize(layerData));
+        var categoryName = "@Model.Category";
         var layerDiv = document.getElementById('layerDiv');
         var layerSelect = document.getElementById('LayerSelect');
 

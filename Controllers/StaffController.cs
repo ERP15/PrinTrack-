@@ -23,12 +23,12 @@ namespace PrintTrack.Controllers
         {
             return View("~/Views/Staff/Sales.cshtml");
         }
-        public async Task<IActionResult> StaffSalesReport(DateTime? startDate, DateTime? endDate)
+        public async Task<IActionResult> StaffSalesReport(DateTime? startDate, DateTime? endDate, string paymentMethod)
         {
             var querySales = _context.Sales
                 .Include(s => s.SalesDetails)
                 .ThenInclude(sd => sd.Item)
-                .ThenInclude(i => i.Category)
+                .ThenInclude(i => i.CategoryNavigation)
                 .Include(s => s.ProcessedByUser)
                 .AsQueryable();
 
@@ -40,6 +40,11 @@ namespace PrintTrack.Controllers
             if(endDate.HasValue)
             {
                 querySales = querySales.Where(s => s.TransactionDate <= endDate.Value.AddDays(1).AddSeconds(-1));
+            }
+
+            if (!string.IsNullOrEmpty(paymentMethod))
+            {
+                querySales = querySales.Where(s => s.PaymentMethod == paymentMethod);
             }
 
             var salesList = await querySales.OrderByDescending(s => s.TransactionDate).ToListAsync();
@@ -62,12 +67,12 @@ namespace PrintTrack.Controllers
         }
 
 
-        public IActionResult StaffSalesReportPDF(DateTime? startDate, DateTime? endDate)
+        public IActionResult StaffSalesReportPDF(DateTime? startDate, DateTime? endDate, string paymentMethod)
         {
             var querySales = _context.Sales
                 .Include(s => s.SalesDetails)
                 .ThenInclude(sd => sd.Item)
-                .ThenInclude(i => i.Category)
+                .ThenInclude(i => i.CategoryNavigation)
                 .Include(s => s.ProcessedByUser)
                 .AsQueryable();
             if (startDate.HasValue)
@@ -82,6 +87,11 @@ namespace PrintTrack.Controllers
             if (!startDate.HasValue && !endDate.HasValue)
             {
                 ViewBag.Warning = "Please select a date range to filter the sales reports.";
+            }
+
+            if (!string.IsNullOrEmpty(paymentMethod))
+            {
+                querySales = querySales.Where(s => s.PaymentMethod == paymentMethod);
             }
 
 

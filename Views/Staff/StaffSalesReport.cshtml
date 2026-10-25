@@ -162,6 +162,15 @@
                         <label>End Date</label>
                         <input type="date" class="form-control" id="endDate" name="endDate" value="@(ViewBag.EndDate?.ToString("yyyy-MM-dd") ?? "")">
                     </div>
+                    <div class="col-md-4">
+                        <label>Payment Method</label>
+                        <select name="paymentMethod" class="form-control">
+                            <option value="">All Payment Methods</option>
+                            <option value="Cash" selected=@(ViewBag.PaymentMethod == "Cash" ? "selected" : "")>Cash</option>
+                            <option value="GCash" selected=@(ViewBag.PaymentMethod == "GCash" ? "selected" : "")>GCash</option>
+                            <option value="Credit" selected=@(ViewBag.PaymentMethod == "Credit" ? "selected" : "")>Credit</option>
+                        </select>
+                    </div>
                     <div class="col-md-2 d-flex align-items-end gap-2">
                         <button type="submit" class="btn btn-success flex-grow-1">
                             <i class="fa-solid fa-filter"></i>
@@ -231,7 +240,7 @@
                                         <td>
                                             @if (detail.Item?.Category != null)
                                             {
-                                                @detail.Item.Category.CategoryName
+                                                @detail.Item.Category
                                             }
                                             else if (!string.IsNullOrEmpty(detail.ServiceType))
                                             {

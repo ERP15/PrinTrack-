@@ -22,7 +22,7 @@ namespace PrintTrack.Controllers
         public async Task<IActionResult> InventoryItems()
         {
             var items = await _context.Inventory
-                .Include(i => i.Category)
+                .Include(i => i.CategoryNavigation)
                 .ToListAsync();
             return View("~/Views/Admin/Inventory/InventoryItems.cshtml", items);
         }
@@ -34,23 +34,37 @@ namespace PrintTrack.Controllers
             ViewBag.LayerOptions = GetLayerOptions();
             return View("~/Views/Admin/Inventory/Create.cshtml");
         }
-
         //POST: Inventory/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Inventory item)
         {
+            // Validate that a valid category was selected
+            if (item.CategoryID <= 0)
+            {
+                ModelState.AddModelError("CategoryID", "Please select a valid category.");
+                ViewBag.Categories = _context.Categories.ToList();
+                ViewBag.LayerOptions = GetLayerOptions();
+                return View("~/Views/Admin/Inventory/Create.cshtml", item);
+            }
+
             if (ModelState.IsValid)
             {
-
                 item.DateAdded = DateTime.Now;
-                
+
+                // Get the category name from the Category table and set it
+                var category = await _context.Categories.FirstOrDefaultAsync(c => c.CategoryID == item.CategoryID);
+                if (category != null)
+                {
+                    item.Category = category.CategoryName;
+                }
+
                 if (item.ReorderLevel == 0)
                 {
                     item.ReorderLevel = CalculateReorderLevel(item.Quantity);
                     item.IsReorderLevelManuallySet = false;
                 }
-                else 
+                else
                 {
                     item.IsReorderLevelManuallySet = true;
                 }
@@ -61,7 +75,9 @@ namespace PrintTrack.Controllers
                 await _context.SaveChangesAsync();
                 return RedirectToAction(nameof(InventoryItems));
             }
+
             ViewBag.Categories = _context.Categories.ToList();
+            ViewBag.LayerOptions = GetLayerOptions();
             return View("~/Views/Admin/Inventory/Create.cshtml", item);
         }
 
@@ -69,7 +85,7 @@ namespace PrintTrack.Controllers
         public async Task<IActionResult> Edit(int id)
         {
             var item = await _context.Inventory
-                .Include(i => i.Category)
+                .Include(i => i.CategoryNavigation)
                 .FirstOrDefaultAsync(i => i.ItemID == id);
     
             if (item == null)
@@ -81,7 +97,6 @@ namespace PrintTrack.Controllers
             ViewBag.LayerOptions = GetLayerOptions();
             return View("~/Views/Admin/Inventory/Edit.cshtml", item);
         }
-
         //POST: Inventory/Edit
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -94,6 +109,38 @@ namespace PrintTrack.Controllers
 
             if (ModelState.IsValid)
             {
+                // Validate that a valid category was selected
+                if (item.CategoryID <= 0)
+                {
+                    ModelState.AddModelError("CategoryID", "Please select a valid category.");
+                    ViewBag.Categories = _context.Categories.ToList();
+                    ViewBag.LayerOptions = GetLayerOptions();
+                    return View("~/Views/Admin/Inventory/Edit.cshtml", item);
+                }
+
+                // Verify the category exists in the database
+                var categoryExists = await _context.Categories.AnyAsync(c => c.CategoryID == item.CategoryID);
+                if (!categoryExists)
+                {
+                    ModelState.AddModelError("CategoryID", "Selected category does not exist.");
+                    ViewBag.Categories = _context.Categories.ToList();
+                    ViewBag.LayerOptions = GetLayerOptions();
+                    return View("~/Views/Admin/Inventory/Edit.cshtml", item);
+                }
+
+                var category = await _context.Categories.FirstOrDefaultAsync(c => c.CategoryID == item.CategoryID);
+                if (category != null)
+                {
+                    item.Category = category.CategoryName;  
+                }
+                else
+                {
+                    ModelState.AddModelError("CategoryID", "Selected category does not exist.");
+                    ViewBag.Categories = _context.Categories.ToList();
+                    ViewBag.LayerOptions = GetLayerOptions();
+                    return View("~/Views/Admin/Inventory/Edit.cshtml", item);
+                }
+
                 try
                 {
                     if (!item.IsReorderLevelManuallySet)
@@ -108,24 +155,16 @@ namespace PrintTrack.Controllers
                 }
                 catch (DbUpdateException ex)
                 {
-                    ModelState.AddModelError("", "Unable to save changes. Try again, and if the problem persists see your system administrator.");
+                    ModelState.AddModelError("", "Unable to save changes. Try again, and if the problem persists see your system administrator." + ex);
+                    ViewBag.Categories = _context.Categories.ToList();
+                    ViewBag.LayerOptions = GetLayerOptions();
                     return View("~/Views/Admin/Inventory/Edit.cshtml", item);
                 }
             }
+
             ViewBag.Categories = _context.Categories.ToList();
+            ViewBag.LayerOptions = GetLayerOptions();
             return View("~/Views/Admin/Inventory/Edit.cshtml", item);
-        }
-
-        //GET: Inventory/Delete
-        public async Task<IActionResult> Delete(int id)
-        {
-            var item = await _context.Inventory.FirstOrDefaultAsync(i => i.ItemID == id);
-            if (item == null)
-            {
-                return NotFound();
-            }
-
-            return View("~/Views/Admin/Inventory/Delete.cshtml", item);
         }
 
         //POST: Inventory/Delete
@@ -168,24 +207,24 @@ namespace PrintTrack.Controllers
         }
 
         // Helper method: Get layer options based on category
+      
         private Dictionary<string, List<string>> GetLayerOptions()
         {
             return new Dictionary<string, List<string>>()
             {
-                { "Carbonless Paper", new List<string> 
-                { 
-                    "Top White", 
-                    "Middle Yellow", 
-                    "Middle Blue", 
-                    "Middle Green", 
-                    "Middle Pink", 
-                    "Bottom Yellow", 
-                    "Bottom Blue", 
-                    "Bottom Green", 
-                    "Bottom Pink" 
+                { "Carbonless Paper", new List<string>
+                {
+                    "Top White",
+                    "Middle Yellow",
+                    "Middle Blue",
+                    "Middle Green",
+                    "Middle Pink",
+                    "Bottom Yellow",
+                    "Bottom Blue",
+                    "Bottom Green",
+                    "Bottom Pink"
                 }},
-                { "Bond Paper", new List<string>() },
-                { "Your Other Category", new List<string> { "Layer 1", "Layer 2" } },
+                { "Bond Paper", new List<string>() }
             };
         }
 
@@ -214,7 +253,7 @@ namespace PrintTrack.Controllers
                     var item = inventoryItems[i];
                     worksheet.Cell(i + 2, 1).Value = item.ItemID;
                     worksheet.Cell(i + 2, 2).Value = item.ItemName;
-                    worksheet.Cell(i + 2, 3).Value = item.Category?.CategoryName ?? "";
+                    worksheet.Cell(i + 2, 3).Value = item.Category ?? "";
                     worksheet.Cell(i + 2, 4).Value = item.Size ?? "N/A";
                     worksheet.Cell(i + 2, 5).Value = item.Color ?? "N/A";
                     worksheet.Cell(i + 2, 6).Value = item.Layer ?? "N/A";
@@ -245,7 +284,7 @@ namespace PrintTrack.Controllers
             
             foreach (var item in inventoryItems)
             {
-                csv.AppendLine($"\"{item.ItemID}\",\"{item.ItemName}\",\"{item.Category?.CategoryName ?? ""}\",\"{item.Size ?? "N/A"}\",\"{item.Color ?? "N/A"}\",\"{item.Layer ?? "N/A"}\",\"{item.Quantity}\",\"{item.Unit}\",\"{item.UnitPrice}\",\"{item.ReorderLevel}\",\"{item.Status ?? "N/A"}\",\"{item.DateAdded:yyyy-MM-dd HH:mm:ss}\"");
+                csv.AppendLine($"\"{item.ItemID}\",\"{item.ItemName}\",\"{item.Category ?? ""}\",\"{item.Size ?? "N/A"}\",\"{item.Color ?? "N/A"}\",\"{item.Layer ?? "N/A"}\",\"{item.Quantity}\",\"{item.Unit}\",\"{item.UnitPrice}\",\"{item.ReorderLevel}\",\"{item.Status ?? "N/A"}\",\"{item.DateAdded:yyyy-MM-dd HH:mm:ss}\"");
             }
             
             var bytes = Encoding.UTF8.GetBytes(csv.ToString());

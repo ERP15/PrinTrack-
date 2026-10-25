@@ -12,7 +12,7 @@ namespace PrintTrack.Models
         [Required(ErrorMessage = "Sale ID is required.")]
         public int SaleID { get; set; }
         
-        // MODIFIED: Make ItemID nullable for services (they won't reference inventory)
+        // Make ItemID nullable for services (they won't reference inventory)
         [ForeignKey(nameof(Item))]
         public int? ItemID { get; set; }
         
@@ -26,17 +26,17 @@ namespace PrintTrack.Models
 
         public decimal SubTotal { get; set; }
 
-        // NEW: Add service type property
+        // Add service type property
         [StringLength(50)]
         public string? ServiceType { get; set; } // Retail, Printing, Photocopy, Lamination
 
-        // NEW: Store printing details as JSON or separate properties
+        //  Store printing details as JSON or separate properties
         [StringLength(500)]
         public string? ServiceDetails { get; set; } // JSON string for printing specs
 
         public Sales Sale { get; set; }
 
-        // MODIFIED: Make Item nullable since services won't have items
+        //  Make Item nullable since services won't have items
         public Inventory? Item { get; set; }
     }
 }

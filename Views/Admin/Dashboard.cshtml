@@ -36,7 +36,7 @@
     <div class="col-md-3">
         <a asp-controller="Inventory" asp-action="InventoryItems" class="stat-card_link">
             <div class="stat-card">
-                <div class="stat-number">₱@data.TotalInventoryValue.ToString("F2")</div>
+                <div class="stat-number">₱@data.TotalInventoryValue.ToString("N2")</div>
                 <div class="stat-label">Total Inventory Value</div>
             </div>
         </a>
@@ -48,7 +48,7 @@
     <div class="col-md-3">
         <a asp-controller="Admin" asp-action="CreditCollections" class="stat-card_link">
             <div class="stat-card">
-                <div class="stat-number">₱@data.TotalCreditSales.ToString("F2")</div>
+                <div class="stat-number">₱@data.TotalCreditSales.ToString("N2")</div>
                 <div class="stat-label">Total Credit Sales</div>
             </div>
         </a>
@@ -56,7 +56,7 @@
     <div class="col-md-3">
         <a asp-controller="Admin" asp-action="CreditCollections" class="stat-card_link">
             <div class="stat-card success">
-                <div class="stat-number">₱@data.TotalCollectedAmount.ToString("F2")</div>
+                <div class="stat-number">₱@data.TotalCollectedAmount.ToString("N2")</div>
                 <div class="stat-label">Total Collected</div>
             </div>
         </a>
@@ -109,7 +109,7 @@
                 {
                     <tr>
                         <td>@item.ClientName</td>
-                        <td>₱@item.TotalAmount.ToString("F2")</td>
+                        <td>₱@item.TotalAmount.ToString("N2")</td>
                         <td>@item.DueDate?.ToString("MMM dd, yyyy")</td>
                         <td>
                             <span class="badge dash-badge-dark">@item.DaysOverdue days overdue</span>
@@ -204,7 +204,7 @@
                 {
                     <tr>
                         <td>@item.ItemName</td>
-                        <td>@item.Category?.CategoryName</td>
+                        <td>@item.Category</td>
                         <td>@item.Quantity</td>
                         <td>@item.ReorderLevel</td>
                     </tr>
