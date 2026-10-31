@@ -451,6 +451,33 @@ namespace PrintTrack.Controllers
          
         }
 
-       
+        // POST: Admin/DeleteUser
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult DeleteUser(int id)
+        {
+            var user = _context.Users.Find(id);
+
+            if (user == null)
+            {
+                return NotFound();
+            }
+
+            try
+            {
+                _context.Users.Remove(user);
+                _context.SaveChanges();
+
+                TempData["SuccessMessage"] = "User successfully deleted.";
+            }
+            catch (DbUpdateException)
+            {
+                TempData["ErrorMessage"] =
+                    "Unable to delete this user because the account may be associated with existing records.";
+            }
+
+            return RedirectToAction(nameof(User_Management));
+        }
+
     }
 }
