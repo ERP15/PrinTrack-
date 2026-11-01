@@ -167,6 +167,19 @@ namespace PrintTrack.Controllers
             return View("~/Views/Admin/Inventory/Edit.cshtml", item);
         }
 
+        //GET: Inventory/Delete
+        public async Task<IActionResult> Delete(int id)
+        {
+            var item = await _context.Inventory.FindAsync(id);
+
+            if (item == null)
+            {
+                return NotFound();
+            }
+
+            return View("~/Views/Admin/Inventory/Delete.cshtml", item);
+        }
+
         //POST: Inventory/Delete
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
