@@ -329,10 +329,15 @@ namespace PrintTrack.Controllers
             {
                 await _emailService.SendEmailAsync(user.user_email, "Password reset request", body);
             }
-
-            catch
+            catch (Exception ex)
             {
-
+                _logger.LogError(ex, "Failed to send password reset email to {Email}", user.user_email);
+                // Optionally, return error to user in development
+                if (!User.Identity?.IsAuthenticated == true)
+                {
+                    ModelState.AddModelError("", "Failed to send reset email. Please contact support.");
+                    return View();
+                }
             }
 
             ViewBag.Message = "If that email exists in our system, an email with reset instructions has been sent.";
