@@ -264,7 +264,9 @@ static string GetPythonExecutable()
         Environment.ExpandEnvironmentVariables(@"%ProgramFiles(x86)%\Python312\python.exe"),
         Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Programs\Python\Python312\python.exe"),
         Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Programs\Python\Python313\python.exe"), // Python 3.13
-        Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Programs\Python\Python312\python.exe"),
+        Environment.ExpandEnvironmentVariables(@"%ProgramFiles(x86)%\Python313\python.exe"),
+        Environment.ExpandEnvironmentVariables(@"%APPDATA%\Python\Python313\python.exe"),
+
     };
 
     foreach (var path in commonPaths)
