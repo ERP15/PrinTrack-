@@ -37,7 +37,7 @@ namespace PrintTrack.Controllers
                 querySales = querySales.Where(s => s.TransactionDate >= startDate.Value);
             }
 
-            if(endDate.HasValue)
+            if (endDate.HasValue)
             {
                 querySales = querySales.Where(s => s.TransactionDate <= endDate.Value.AddDays(1).AddSeconds(-1));
             }
@@ -55,6 +55,15 @@ namespace PrintTrack.Controllers
             var averageSale = transactionCount > 0 ? totalSales / transactionCount : 0;
             var todaysSales = salesList.Where(s => s.TransactionDate.Date == DateTime.Today).Sum(s => s.TotalAmount);
 
+            // Calculate payment method summaries
+            var cashSales = salesList.Where(s => s.PaymentMethod == "Cash").Sum(s => s.TotalAmount);
+            var gcashSales = salesList.Where(s => s.PaymentMethod == "GCash").Sum(s => s.TotalAmount);
+            var creditSales = salesList.Where(s => s.PaymentMethod == "Credit").Sum(s => s.TotalAmount);
+
+            var cashTransactions = salesList.Count(s => s.PaymentMethod == "Cash");
+            var gcashTransactions = salesList.Count(s => s.PaymentMethod == "GCash");
+            var creditTransactions = salesList.Count(s => s.PaymentMethod == "Credit");
+
             // Set ViewBag values - Overall Stats
             ViewBag.TotalSales = totalSales.ToString("N2");
             ViewBag.TransactionCount = transactionCount;
@@ -62,6 +71,14 @@ namespace PrintTrack.Controllers
             ViewBag.TodaySales = todaysSales.ToString("N2");
             ViewBag.StartDate = startDate;
             ViewBag.EndDate = endDate;
+
+            // Set ViewBag values - Payment Method Summary
+            ViewBag.CashSales = cashSales.ToString("N2");
+            ViewBag.GCashSales = gcashSales.ToString("N2");
+            ViewBag.CreditSales = creditSales.ToString("N2");
+            ViewBag.CashTransactions = $"{cashTransactions} transactions";
+            ViewBag.GCashTransactions = $"{gcashTransactions} transactions";
+            ViewBag.CreditTransactions = $"{creditTransactions} transactions";
 
             return View("~/Views/Staff/StaffSalesReport.cshtml", salesList);
         }
