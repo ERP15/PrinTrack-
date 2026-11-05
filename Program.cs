@@ -73,7 +73,7 @@ builder.Services.AddAuthorization();
 // HTTP client registration (limit timeout kept)
 builder.Services.AddHttpClient("ForecastAPI", c =>
 {
-    var baseUrl = builder.Configuration["ForecastApi:BaseUrl"] ?? "https://localhost:5000/";
+    var baseUrl = builder.Configuration["ForecastApi:BaseUrl"] ?? "http://localhost:5000/";
     c.BaseAddress = new Uri(baseUrl);
     c.Timeout = TimeSpan.FromSeconds(30);
 });
