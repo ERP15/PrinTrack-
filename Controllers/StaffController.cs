@@ -32,17 +32,22 @@ namespace PrintTrack.Controllers
                 .Include(s => s.ProcessedByUser)
                 .AsQueryable();
 
+            // Apply date filters - work independently
             if (startDate.HasValue)
             {
-                querySales = querySales.Where(s => s.TransactionDate >= startDate.Value);
+                // If only start date is provided, filter from start date onwards
+                querySales = querySales.Where(s => s.TransactionDate.Date >= startDate.Value.Date);
             }
 
             if (endDate.HasValue)
             {
-                querySales = querySales.Where(s => s.TransactionDate <= endDate.Value.AddDays(1).AddSeconds(-1));
+                // Add one day to endDate to include the entire day
+                var endDatePlusOne = endDate.Value.AddDays(1).Date;
+                querySales = querySales.Where(s => s.TransactionDate.Date < endDatePlusOne);
             }
 
-            if (!string.IsNullOrEmpty(paymentMethod))
+            // Apply payment method filter only if specified
+            if (!string.IsNullOrWhiteSpace(paymentMethod))
             {
                 querySales = querySales.Where(s => s.PaymentMethod == paymentMethod);
             }
@@ -71,6 +76,7 @@ namespace PrintTrack.Controllers
             ViewBag.TodaySales = todaysSales.ToString("N2");
             ViewBag.StartDate = startDate;
             ViewBag.EndDate = endDate;
+            ViewBag.PaymentMethod = paymentMethod ?? "";
 
             // Set ViewBag values - Payment Method Summary
             ViewBag.CashSales = cashSales.ToString("N2");
@@ -92,25 +98,24 @@ namespace PrintTrack.Controllers
                 .ThenInclude(i => i.CategoryNavigation)
                 .Include(s => s.ProcessedByUser)
                 .AsQueryable();
+
+            // Apply date filters - work independently
             if (startDate.HasValue)
             {
-                querySales = querySales.Where(s => s.TransactionDate >= startDate.Value);
+                querySales = querySales.Where(s => s.TransactionDate.Date >= startDate.Value.Date);
             }
+
             if (endDate.HasValue)
             {
-                querySales = querySales.Where(s => s.TransactionDate <= endDate.Value.AddDays(1).AddSeconds(-1));
+                var endDatePlusOne = endDate.Value.AddDays(1).Date;
+                querySales = querySales.Where(s => s.TransactionDate.Date < endDatePlusOne);
             }
 
-            if (!startDate.HasValue && !endDate.HasValue)
-            {
-                ViewBag.Warning = "Please select a date range to filter the sales reports.";
-            }
-
-            if (!string.IsNullOrEmpty(paymentMethod))
+            // Apply payment method filter only if specified
+            if (!string.IsNullOrWhiteSpace(paymentMethod))
             {
                 querySales = querySales.Where(s => s.PaymentMethod == paymentMethod);
             }
-
 
             var salesList = querySales.OrderByDescending(s => s.TransactionDate).ToList();
 
@@ -118,15 +123,16 @@ namespace PrintTrack.Controllers
             {
                 Sales = salesList,
                 StartDate = startDate,
-                EndDate = endDate
+                EndDate = endDate,
+                PaymentMethod = paymentMethod
             };
 
-            return new ViewAsPdf("~/Views/Staff/StaffSalesReportPDF.cshtml", viewModel)
+            return new Rotativa.AspNetCore.ViewAsPdf("~/Views/Staff/StaffSalesReportPDF.cshtml", viewModel)
             {
-                FileName = $"StaffSalesReport_{DateTime.Now:yyyyMMddHHmmss}.pdf",
+                FileName = $"SalesReport_{DateTime.Now:yyyyMMdd}.pdf",
                 PageSize = Rotativa.AspNetCore.Options.Size.A4,
-                PageOrientation = Rotativa.AspNetCore.Options.Orientation.Portrait,
-                PageMargins = new Rotativa.AspNetCore.Options.Margins(20, 20, 20, 20)
+                PageOrientation = Rotativa.AspNetCore.Options.Orientation.Landscape,
+                PageMargins = new Rotativa.AspNetCore.Options.Margins(10, 10, 10, 10)
             };
         }
 

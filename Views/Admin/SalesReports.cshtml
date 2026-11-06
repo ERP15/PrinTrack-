@@ -11,7 +11,7 @@
         <div class="col-lg-8">
             <div class="card shadow-sm">
                 <div class="card-body">
-                    <form method="get" class="row g-3">
+                    <form method="get" id ="filterForm" class="row g-3" action="@Url.Action("SalesReports", "Admin")">
                         <div class="col-md-4">
                             <label class="form-label">Start Date</label>
                             <input type="date"
@@ -32,11 +32,38 @@
 
                         <div class="col-md-4">
                             <label class="form-label">Payment Method</label>
-                            <select name="paymentMethod" class="form-control">
-                                <option value="">All Payment Methods</option>
-                                <option value="Cash" selected=@(ViewBag.PaymentMethod == "Cash" ? "selected" : "")>Cash</option>
-                                <option value="GCash" selected=@(ViewBag.PaymentMethod == "GCash" ? "selected" : "")>GCash</option>
-                                <option value="Credit" selected=@(ViewBag.PaymentMethod == "Credit" ? "selected" : "")>Credit</option>
+                            <select name="paymentMethod" id="paymentMethod" class="form-control">
+                                @{
+                                    var selectedMethod = ViewBag.PaymentMethod?.ToString() ?? "";
+                                }
+                                @if (string.IsNullOrEmpty(selectedMethod))
+                                {
+                                    <option value="" selected>All Payment Methods</option>
+                                    <option value="Cash">Cash</option>
+                                    <option value="GCash">GCash</option>
+                                    <option value="Credit">Credit</option>
+                                }
+                                else if (selectedMethod == "Cash")
+                                {
+                                    <option value="">All Payment Methods</option>
+                                    <option value="Cash" selected>Cash</option>
+                                    <option value="GCash">GCash</option>
+                                    <option value="Credit">Credit</option>
+                                }
+                                else if (selectedMethod == "GCash")
+                                {
+                                    <option value="">All Payment Methods</option>
+                                    <option value="Cash">Cash</option>
+                                    <option value="GCash" selected>GCash</option>
+                                    <option value="Credit">Credit</option>
+                                }
+                                else if (selectedMethod == "Credit")
+                                {
+                                    <option value="">All Payment Methods</option>
+                                    <option value="Cash">Cash</option>
+                                    <option value="GCash">GCash</option>
+                                    <option value="Credit" selected>Credit</option>
+                                }
                             </select>
                         </div>
 

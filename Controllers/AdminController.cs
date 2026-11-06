@@ -92,7 +92,6 @@ namespace PrintTrack.Controllers
 
         public IActionResult SalesReports(DateTime? startDate, DateTime? endDate, string paymentMethod)
         {
-
             var querySales = _context.Sales
                 .Include(s => s.SalesDetails)
                 .ThenInclude(sd => sd.Item)
@@ -100,28 +99,30 @@ namespace PrintTrack.Controllers
                 .Include(s => s.ProcessedByUser)
                 .AsQueryable();
 
+            // Apply date filters - work independently
             if (startDate.HasValue)
             {
-                querySales = querySales.Where(s => s.TransactionDate >= startDate.Value);
+                // If only start date is provided, filter from start date to today
+                querySales = querySales.Where(s => s.TransactionDate.Date >= startDate.Value.Date);
             }
 
             if (endDate.HasValue)
             {
-                var endOfDay = endDate.Value.Date.AddDays(1).AddTicks(-1);
-                querySales = querySales.Where(s => s.TransactionDate <= endOfDay);
+                // Add one day to endDate to include the entire day
+                var endDatePlusOne = endDate.Value.AddDays(1).Date;
+                querySales = querySales.Where(s => s.TransactionDate.Date < endDatePlusOne);
             }
 
-            if (!string.IsNullOrEmpty(paymentMethod))
+            // Apply payment method filter only if specified
+            if (!string.IsNullOrWhiteSpace(paymentMethod))
             {
                 querySales = querySales.Where(s => s.PaymentMethod == paymentMethod);
             }
-
 
             if (!startDate.HasValue && !endDate.HasValue)
             {
                 ViewBag.Warning = "Please select a date range to filter the sales reports.";
             }
-
 
             var salesReports = querySales
                                .OrderByDescending(s => s.TransactionDate)
@@ -129,7 +130,8 @@ namespace PrintTrack.Controllers
 
             ViewBag.StartDate = startDate;
             ViewBag.EndDate = endDate;
-            ViewBag.PaymentMethod = paymentMethod;
+            ViewBag.PaymentMethod = paymentMethod ?? "";
+            
             return View("~/Views/Admin/SalesReports.cshtml", salesReports);
         }
 
@@ -138,19 +140,18 @@ namespace PrintTrack.Controllers
             var querySalesPDF = _context.Sales
                 .Include(s => s.SalesDetails)
                 .ThenInclude(sd => sd.Item)
-                .ThenInclude(i => i.Category)
+                .ThenInclude(i => i.CategoryNavigation)
                 .Include(s => s.ProcessedByUser)
                 .AsQueryable();
 
             if (startDate.HasValue)
             {
-                querySalesPDF = querySalesPDF.Where(s => s.TransactionDate >= startDate.Value);
+                querySalesPDF = querySalesPDF.Where(s => s.TransactionDate.Date >= startDate.Value.Date);
             }
 
             if (endDate.HasValue)
             {
-                var endOfDay = endDate.Value.Date.AddDays(1).AddTicks(-1);
-                querySalesPDF = querySalesPDF.Where(s => s.TransactionDate <= endOfDay);
+                querySalesPDF = querySalesPDF.Where(s => s.TransactionDate.Date <= endDate.Value.Date);
             }
 
             if (!startDate.HasValue && !endDate.HasValue)
@@ -158,7 +159,8 @@ namespace PrintTrack.Controllers
                 ViewBag.Warning = "Please select a date range to filter the sales reports.";
             }
             
-            if (!string.IsNullOrEmpty(paymentMethod))
+            // ✅ FIX: Only filter by payment method if it's NOT empty (empty = all payment methods)
+            if (!string.IsNullOrWhiteSpace(paymentMethod))
             {
                 querySalesPDF = querySalesPDF.Where(s => s.PaymentMethod == paymentMethod);
             }
@@ -172,15 +174,15 @@ namespace PrintTrack.Controllers
                 Sales = salesReports,
                 StartDate = startDate,
                 EndDate = endDate,
-
+                PaymentMethod = paymentMethod
             };
 
             return new Rotativa.AspNetCore.ViewAsPdf("~/Views/Admin/SalesReportPDF.cshtml", viewModel)
             {
                 FileName = $"SalesReport_{DateTime.Now:yyyyMMdd}.pdf",
                 PageSize = Rotativa.AspNetCore.Options.Size.A4,
-                PageOrientation = Rotativa.AspNetCore.Options.Orientation.Portrait,
-                PageMargins = new Rotativa.AspNetCore.Options.Margins(20, 20, 20, 20)
+                PageOrientation = Rotativa.AspNetCore.Options.Orientation.Landscape,
+                PageMargins = new Rotativa.AspNetCore.Options.Margins(10, 10, 10, 10)
             };
         }
 
@@ -279,7 +281,7 @@ namespace PrintTrack.Controllers
             var querySales = _context.Sales
                 .Include(s => s.SalesDetails)
                 .ThenInclude(sd => sd.Item)
-                .ThenInclude(i => i.Category)
+                .ThenInclude(i => i.CategoryNavigation)
                 .Include(s => s.ProcessedByUser)
                 .AsQueryable();
 
@@ -343,7 +345,7 @@ namespace PrintTrack.Controllers
             var querySales = _context.Sales
                 .Include(s => s.SalesDetails)
                 .ThenInclude(sd => sd.Item)
-                .ThenInclude(i => i.Category)
+                .ThenInclude(i => i.CategoryNavigation)
                 .Include(s => s.ProcessedByUser)
                 .AsQueryable();
 
