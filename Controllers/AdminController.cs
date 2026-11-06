@@ -95,7 +95,6 @@ namespace PrintTrack.Controllers
             var querySales = _context.Sales
                 .Include(s => s.SalesDetails)
                 .ThenInclude(sd => sd.Item)
-                .ThenInclude(i => i.CategoryNavigation)
                 .Include(s => s.ProcessedByUser)
                 .AsQueryable();
 
@@ -140,7 +139,6 @@ namespace PrintTrack.Controllers
             var querySalesPDF = _context.Sales
                 .Include(s => s.SalesDetails)
                 .ThenInclude(sd => sd.Item)
-                .ThenInclude(i => i.CategoryNavigation)
                 .Include(s => s.ProcessedByUser)
                 .AsQueryable();
 
@@ -281,7 +279,6 @@ namespace PrintTrack.Controllers
             var querySales = _context.Sales
                 .Include(s => s.SalesDetails)
                 .ThenInclude(sd => sd.Item)
-                .ThenInclude(i => i.CategoryNavigation)
                 .Include(s => s.ProcessedByUser)
                 .AsQueryable();
 
@@ -345,7 +342,6 @@ namespace PrintTrack.Controllers
             var querySales = _context.Sales
                 .Include(s => s.SalesDetails)
                 .ThenInclude(sd => sd.Item)
-                .ThenInclude(i => i.CategoryNavigation)
                 .Include(s => s.ProcessedByUser)
                 .AsQueryable();
 
