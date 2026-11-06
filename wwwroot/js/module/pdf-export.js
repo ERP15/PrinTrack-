@@ -3,27 +3,41 @@ const PdfExportModule = (function () {
     function initializeAdminExport() {
         const exportPdfBtn = document.getElementById("exportPdfBtn");
         if (exportPdfBtn) {
-            exportPdfBtn.addEventListener("click", function () {
+            exportPdfBtn.addEventListener("click", function (e) {
+                e.preventDefault();
+                
+                // Get form element to ensure we're reading current values
+                const form = document.getElementById("filterForm");
+                if (!form) {
+                    console.error("Filter form not found");
+                    return;
+                }
+
                 const startInput = document.getElementById("startDate");
                 const endInput = document.getElementById("endDate");
-                const paymentMethodSelect = document.querySelector("select[name='paymentMethod']");
+                const paymentMethodSelect = document.getElementById("paymentMethod");
 
-                const startDate = startInput ? startInput.value : '';
-                const endDate = endInput ? endInput.value : '';
-                const paymentMethod = paymentMethodSelect ? paymentMethodSelect.value : '';
+                const startDate = startInput?.value || '';
+                const endDate = endInput?.value || '';
+                const paymentMethod = paymentMethodSelect?.value || '';
 
-                let url = "/Admin/SalesReportPDF?";
-                if (startDate) {
-                    url += `startDate=${startDate}&`;
-                }
+                // ✅ DEBUG: Log the exact values from form
+                console.log('PDF Export - Form Values:', {
+                    startDate,
+                    endDate,
+                    paymentMethod,
+                    formElement: form
+                });
 
-                if (endDate) {
-                    url += `endDate=${endDate}`;
-                }
+                // Build URL using URLSearchParams for proper encoding
+                const params = new URLSearchParams();
+                if (startDate) params.append('startDate', startDate);
+                if (endDate) params.append('endDate', endDate);
+                params.append('paymentMethod', paymentMethod); // Always include, even if empty
 
-                if (paymentMethod) {
-                    url += `&paymentMethod=${paymentMethod}`;
-                }
+                const url = `/Admin/SalesReportPDF?${params.toString()}`;
+                
+                console.log('Final PDF URL:', url);
                 window.location.href = url;
             });
         }
@@ -32,21 +46,21 @@ const PdfExportModule = (function () {
     function initializeStaffExport() {
         const staffExportPdfBtn = document.getElementById("staffExportPdfBtn");
         if (staffExportPdfBtn) {
-            staffExportPdfBtn.addEventListener("click", function () {
+            staffExportPdfBtn.addEventListener("click", function (e) {
+                e.preventDefault();
+
                 const startInput = document.getElementById("startDate");
                 const endInput = document.getElementById("endDate");
 
-                const startDate = startInput ? startInput.value : '';
-                const endDate = endInput ? endInput.value : '';
+                const startDate = startInput?.value || '';
+                const endDate = endInput?.value || '';
 
-                let url = "/Staff/StaffSalesReportPDF?";
-                if (startDate) {
-                    url += `startDate=${startDate}&`;
-                }
+                const params = new URLSearchParams();
+                if (startDate) params.append('startDate', startDate);
+                if (endDate) params.append('endDate', endDate);
 
-                if (endDate) {
-                    url += `endDate=${endDate}`;
-                }
+                const url = `/Staff/StaffSalesReportPDF?${params.toString()}`;
+                
                 window.location.href = url;
             });
         }
