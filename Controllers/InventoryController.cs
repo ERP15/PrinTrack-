@@ -245,7 +245,7 @@ namespace PrintTrack.Controllers
         [HttpGet]
         public async Task<IActionResult> ExportInventoryToExcel()
         {   
-            var inventoryItems = await _context.Inventory.Include(i => i.Category).ToListAsync();
+            var inventoryItems = await _context.Inventory.Include(i => i.CategoryNavigation).ToListAsync();
             using (var workbook = new XLWorkbook())
             {
                 var worksheet = workbook.Worksheets.Add("Inventory");
@@ -290,7 +290,7 @@ namespace PrintTrack.Controllers
         [HttpGet]
         public async Task<IActionResult> ExportInventoryToCsv()
         {
-            var inventoryItems = await _context.Inventory.Include(i => i.Category).ToListAsync();
+            var inventoryItems = await _context.Inventory.Include(i => i.CategoryNavigation).ToListAsync();
             var csv = new StringBuilder();
             
             csv.AppendLine("Item ID,Item Name,Category,Size,Color,Layer,Quantity,Unit,Unit Price,Reorder Level,Status,Date Added");
