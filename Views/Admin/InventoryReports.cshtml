@@ -72,6 +72,12 @@
                             <i class="fa-solid fa-file-csv me-1"></i>
                             Export to CSV
                         </a>
+                        <a href="@Url.Action("ExportInventoryToPdf", "Inventory", new { status = Context.Request.Query["status"].ToString(), category = Context.Request.Query["category"].ToString() })"
+                           class="btn btn-danger btn-sm"
+                           title="Download as PDF file">
+                            <i class="fa-solid fa-file-pdf me-1"></i>
+                            Export to PDF
+                        </a>
                     </div>
 
                     <!-- Table Section -->

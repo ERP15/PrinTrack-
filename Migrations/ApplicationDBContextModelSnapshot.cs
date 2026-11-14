@@ -19,6 +19,32 @@ namespace PrintTrack.Migrations
                 .HasAnnotation("ProductVersion", "8.0.23")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+            modelBuilder.Entity("PrintTrack.Models.AuditLog", b =>
+                {
+                    b.Property<int>("LogId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("LogID");
+
+                    b.Property<string>("Action")
+                        .HasColumnType("longtext")
+                        .HasColumnName("Action");
+
+                    b.Property<DateTime>("DateTime")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("DateTime");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int")
+                        .HasColumnName("Id");
+
+                    b.HasKey("LogId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("activitylogs");
+                });
+
             modelBuilder.Entity("PrintTrack.Models.Category", b =>
                 {
                     b.Property<int>("CategoryID")
@@ -252,9 +278,13 @@ namespace PrintTrack.Migrations
                     b.Property<bool>("IsMFARequired")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<bool>("MustChangePassword")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("password")
                         .IsRequired()
-                        .HasColumnType("longtext");
+                        .HasMaxLength(128)
+                        .HasColumnType("varchar(128)");
 
                     b.Property<string>("passwordResetToken")
                         .HasColumnType("longtext");
@@ -277,6 +307,16 @@ namespace PrintTrack.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.AuditLog", b =>
+                {
+                    b.HasOne("PrintTrack.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("PrintTrack.Models.Inventory", b =>

@@ -171,16 +171,31 @@ const SalesModule = (function () {
             const paperItemText = $('#paperItem option:selected').text();
             const paperSize = $('#paperSize').val();
             const printColor = $('#printColor').val();
-            const pageCount = parseInt($('#pageCount').val()) || 1;
-            const copies = parseInt($('#copies').val()) || 1;
+            const pageCount = Number($('#pageCount').val());
+            const copies = Number($('#copies').val());
             const printSide = $('#printSide').val();
+
+            if (!['Printing', 'Photocopy', 'Lamination'].includes(serviceType)) {
+                alert('Please select a valid service type');
+                return;
+            }
 
             if ((serviceType === 'Printing' || serviceType === 'Photocopy') && !paperItemValue) {
                 alert('Please select a paper type');
                 return;
             }
 
+            if (!Number.isInteger(pageCount) || pageCount < 1 || pageCount > 10000 ||
+                !Number.isInteger(copies) || copies < 1 || copies > 10000) {
+                alert('Pages and copies must be whole numbers from 1 to 10,000');
+                return;
+            }
+
             const servicePrice = calculateServicePrice(serviceType, pageCount, copies, printColor);
+            if (!Number.isFinite(servicePrice) || servicePrice <= 0) {
+                alert('Unable to calculate a valid service price');
+                return;
+            }
 
             const serviceItem = {
                 ItemID: null,
@@ -224,6 +239,16 @@ const SalesModule = (function () {
             const paymentMethod = $('input[name="paymentMethod"]:checked').val() || 'Cash';
             const grandTotal = calculateGrandTotal();
 
+            if (!['Cash', 'GCash', 'Credit'].includes(paymentMethod)) {
+                alert('Please select a valid payment method');
+                return;
+            }
+
+            if (!Number.isFinite(grandTotal) || grandTotal <= 0) {
+                alert('Transaction total must be greater than zero');
+                return;
+            }
+
             if (paymentMethod === 'Credit') {
                 const clientName = $('#clientName').val().trim();
                 const dueDate = $('#dueDate').val();
@@ -242,7 +267,7 @@ const SalesModule = (function () {
                 const today = new Date();
                 today.setHours(0, 0, 0, 0);
 
-                if (selectedDate <= today) {
+                if (Number.isNaN(selectedDate.getTime()) || selectedDate <= today) {
                     alert('Due date must be in the future');
                     return;
                 }
@@ -332,15 +357,6 @@ const SalesModule = (function () {
                 });
             }
 
-            displayCartItems();
-            updateTotalAmount();
-            togglePaymentMethodSection();
-        });
-
-        // Remove from cart
-        $(document).on('click', '.removeFromCart', function () {
-            const itemId = $(this).data('id');
-            cartItems = cartItems.filter(i => i.ItemID !== itemId);
             displayCartItems();
             updateTotalAmount();
             togglePaymentMethodSection();
@@ -447,7 +463,9 @@ const SalesModule = (function () {
                 </td>
                 <td>₱${parseFloat(item.Total).toFixed(2)}</td>
                 <td>
-                    <button class="btn btn-sm btn-danger removeFromCart" data-id="${item.ItemID || 'service-' + index}">
+                    <button type="button" class="btn btn-sm btn-danger removeFromCart"
+                            data-id="${item.ItemID || 'service-' + index}"
+                            data-index="${index}">
                         Remove
                     </button>
                 </td>
@@ -467,6 +485,24 @@ const SalesModule = (function () {
     function calculateGrandTotal() {
         return cartItems.reduce((sum, item) => sum + (item.Total || 0), 0);
     }
+
+    $(document).on('click.salesCart', '.removeFromCart', function (event) {
+        event.preventDefault();
+
+        const itemIndex = $(this).closest('tr').index();
+        const item = cartItems[itemIndex];
+
+        if (item && item.ItemID == null) {
+            cartItems.splice(itemIndex, 1);
+        } else {
+            const itemId = $(this).data('id');
+            cartItems = cartItems.filter(i => i.ItemID !== itemId);
+        }
+
+        displayCartItems();
+        updateTotalAmount();
+        togglePaymentMethodSection();
+    });
 
     // Helper function for alerts
     function showAlert(message, type = 'info') {

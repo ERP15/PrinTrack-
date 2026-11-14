@@ -69,6 +69,12 @@
                             <span>Credit Collections</span>
                         </a>
                     </li>
+                    <li>
+                        <a asp-controller="Admin" asp-action="AuditLogs" class="nav-link @(ViewContext.RouteData.Values["Action"]?.ToString() == "AuditLogs" ? "active" : "")" data-tooltip="Audit Logs">
+                            <i class="fa-solid fa-shield-halved"></i>
+                            <span>Audit Logs</span>
+                        </a>
+                    </li>
                 }
 
                 @if (User.IsInRole("Staff"))
@@ -145,9 +151,11 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/module/sales.js"></script>
+    <script src="~/js/module/sales.js" asp-append-version="true"></script>
     <script src="~/js/module/pdf-export.js"></script>
     <script src="~/js/module/creditCollections.js"></script>
+    <div class="d-none">@Html.AntiForgeryToken()</div>
+    <script src="~/js/session-timeout.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

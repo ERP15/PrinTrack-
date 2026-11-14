@@ -13,6 +13,10 @@ namespace PrintTrack.Models
         [Required]
         public string username { get; set; } = null!;
         [Required]
+        [StringLength(128, MinimumLength = 8,
+            ErrorMessage = "Password must be between 8 and 128 characters.")]
+        [RegularExpression(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$",
+            ErrorMessage = "Password must include uppercase, lowercase, a number, and a special character.")]
         public string password { get; set; } = null!;
         [Required]
         public string user_role { get; set; } = "user";
@@ -22,6 +26,7 @@ namespace PrintTrack.Models
         public DateTime? passwordResetTokenExpiration { get; set; }
 
         public bool IsMFARequired { get; set; } = true;    
+        public bool MustChangePassword { get; set; }
         public MFASettings? MFASettings { get; set; }
 
     }

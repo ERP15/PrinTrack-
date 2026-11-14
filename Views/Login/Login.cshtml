@@ -6,6 +6,10 @@
 }
 
 <form class="login-form" id="loginForm" asp-action="Login" method="post" novalidate>
+    @if (ViewBag.SessionExpired == true)
+    {
+        <div class="error-message">Your session has expired due to 20 minutes of inactivity. Please log in again to continue.</div>
+    }
     <div asp-validation-summary="ModelOnly" class="error-message"></div>
     <div id="errorMessage" class="error-message hidden"></div>
     <div id="successMessage" class="success-message hidden"></div>
@@ -17,7 +21,6 @@
                id="username"
                name="username"
                placeholder="Enter your email or username"
-               required
                autocomplete="username" />
     </div>
 
@@ -25,18 +28,15 @@
     <div class="form-group">
         <label for="password">Password</label>
         <div class="password-wrapper">
-            <input asp-for="password"
-                   type="password"
+            <input type="password"
                    id="password"
                    name="password"
                    placeholder="Enter your password"
-                   required
                    autocomplete="current-password" />
             <button type="button" class="password-toggle" id="passwordToggle" title="Toggle password visibility">
                 <i class="fas fa-eye-slash"></i>
             </button>
         </div>
-        <span asp-validation-for="password" class="text-danger"></span>
     </div>
 
  
@@ -83,21 +83,6 @@
 
         // Form Submission
         document.getElementById('loginForm').addEventListener('submit', function (e) {
-            const username = document.getElementById('username').value.trim();
-            const password = document.getElementById('password').value;
-
-            if (!username || !password) {
-                e.preventDefault();
-                showError('Please fill in all fields');
-                return;
-            }
-
-            if (password.length < 6) {
-                e.preventDefault();
-                showError('Password must be at least 6 characters');
-                return;
-            }
-
             const loginBtn = document.getElementById('loginBtn');
             const btnText = document.getElementById('btnText');
             const loadingMessage = document.getElementById('loadingMessage');
@@ -106,13 +91,6 @@
             if (btnText) btnText.textContent = 'Signing in...';
             if (loadingMessage) loadingMessage.classList.remove('hidden');
         });
-
-        function showError(message) {
-            const errorDiv = document.getElementById('errorMessage');
-            errorDiv.textContent = message;
-            errorDiv.classList.remove('hidden');
-            document.getElementById('successMessage').classList.add('hidden');
-        }
 
         document.getElementById('username').addEventListener('focus', () => {
             document.getElementById('errorMessage').classList.add('hidden');

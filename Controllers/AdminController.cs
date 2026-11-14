@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using PrintTrack.Data;
 using PrintTrack.Models;
 using Rotativa.AspNetCore;
+using System.Net.Mail;
 using System.Text;
 
 namespace PrintTrack.Controllers
@@ -180,7 +181,8 @@ namespace PrintTrack.Controllers
                 FileName = $"SalesReport_{DateTime.Now:yyyyMMdd}.pdf",
                 PageSize = Rotativa.AspNetCore.Options.Size.A4,
                 PageOrientation = Rotativa.AspNetCore.Options.Orientation.Landscape,
-                PageMargins = new Rotativa.AspNetCore.Options.Margins(10, 10, 10, 10)
+                PageMargins = new Rotativa.AspNetCore.Options.Margins(20, 20, 40, 20),
+                CustomSwitches = "--footer-center \"Page [page] of [topage]\" --footer-font-size \"10\" --footer-spacing 5 --footer-line"
             };
         }
 
@@ -243,6 +245,101 @@ namespace PrintTrack.Controllers
             ViewBag.ActiveTab = tab;
             return View("~/Views/Admin/CreditCollections.cshtml", creditSales);
         }
+
+        public async Task<IActionResult> AuditLogs(DateTime? startDate, DateTime? endDate)
+        {
+            var logs = BuildAuditLogQuery(startDate, endDate);
+            ViewBag.StartDate = startDate;
+            ViewBag.EndDate = endDate;
+            return View("~/Views/Admin/AuditLogs.cshtml", await logs.ToListAsync());
+        }
+
+        public async Task<IActionResult> ExportAuditLogsToExcel(DateTime? startDate, DateTime? endDate)
+        {
+            var logs = await BuildAuditLogQuery(startDate, endDate).ToListAsync();
+            using var workbook = new XLWorkbook();
+            var worksheet = workbook.Worksheets.Add("Audit Logs");
+            worksheet.Cell(1, 1).Value = "Date and Time";
+            worksheet.Cell(1, 2).Value = "User";
+            worksheet.Cell(1, 3).Value = "Action";
+
+            for (var index = 0; index < logs.Count; index++)
+            {
+                var row = index + 2;
+                worksheet.Cell(row, 1).Value = logs[index].DateTime;
+                worksheet.Cell(row, 1).Style.DateFormat.Format = "yyyy-mm-dd hh:mm:ss";
+                worksheet.Cell(row, 2).Value = logs[index].User?.username ?? "System";
+                worksheet.Cell(row, 3).Value = logs[index].Action ?? string.Empty;
+            }
+
+            worksheet.Row(1).Style.Font.Bold = true;
+            worksheet.Columns().AdjustToContents();
+            using var stream = new MemoryStream();
+            workbook.SaveAs(stream);
+            return File(stream.ToArray(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"AuditLogs_{DateTime.Now:yyyyMMddHHmmss}.xlsx");
+        }
+
+        public async Task<IActionResult> ExportAuditLogsToCsv(DateTime? startDate, DateTime? endDate)
+        {
+            var logs = await BuildAuditLogQuery(startDate, endDate).ToListAsync();
+            var csv = new StringBuilder("Date and Time,User,Action\r\n");
+            foreach (var log in logs)
+            {
+                csv.AppendLine(string.Join(",",
+                    CsvValue(log.DateTime.ToString("yyyy-MM-dd HH:mm:ss")),
+                    CsvValue(log.User?.username ?? "System"),
+                    CsvValue(log.Action ?? string.Empty)));
+            }
+
+            return File(Encoding.UTF8.GetBytes(csv.ToString()), "text/csv",
+                $"AuditLogs_{DateTime.Now:yyyyMMddHHmmss}.csv");
+        }
+
+        public async Task<IActionResult> AuditLogsPdf(DateTime? startDate, DateTime? endDate)
+        {
+            var viewModel = new AuditLogReportViewModel
+            {
+                Logs = await BuildAuditLogQuery(startDate, endDate).ToListAsync(),
+                StartDate = startDate,
+                EndDate = endDate,
+                GeneratedAt = DateTime.Now
+            };
+
+            return new ViewAsPdf("~/Views/Admin/AuditLogsPDF.cshtml", viewModel)
+            {
+                FileName = $"AuditLogs_{viewModel.GeneratedAt:yyyyMMdd}.pdf",
+                PageSize = Rotativa.AspNetCore.Options.Size.A4,
+                PageOrientation = Rotativa.AspNetCore.Options.Orientation.Landscape,
+                PageMargins = new Rotativa.AspNetCore.Options.Margins(20, 20, 40, 20),
+                CustomSwitches = "--footer-right \"Page [page] of [topage]\" --footer-font-size \"10\" --footer-spacing 5 --footer-line"
+            };
+        }
+
+        private IQueryable<AuditLog> BuildAuditLogQuery(DateTime? startDate, DateTime? endDate)
+        {
+            var query = _context.AuditLogs
+                .Include(log => log.User)
+                .AsQueryable();
+
+            if (startDate.HasValue)
+            {
+                query = query.Where(log => log.DateTime >= startDate.Value.Date);
+            }
+
+            if (endDate.HasValue)
+            {
+                query = query.Where(log => log.DateTime < endDate.Value.Date.AddDays(1));
+            }
+
+            return query.OrderByDescending(log => log.DateTime);
+        }
+
+        private static string CsvValue(string value)
+        {
+            return $"\"{value.Replace("\"", "\"\"")}\"";
+        }
         [HttpPost]
         public IActionResult UpdateCreditCollectionStatus(int SaleID, string status)
         {
@@ -261,15 +358,27 @@ namespace PrintTrack.Controllers
 
                 sale.PaymentStatus = status ;
                 _context.SaveChanges();
+                AddAuditLog($"Updated payment status for sale #{SaleID} to {status}.");
+                _context.SaveChanges();
 
                 return Json(new { success = true, message = $"Payment status updated to {status}." });
             }
-
             catch 
             {
                 // Log the exception (ex) here if needed
                 return Json(new { success = false, message = "An error occurred while updating the payment status." });
             }
+        }
+
+        private void AddAuditLog(string action)
+        {
+            var userId = User.FindFirst("UserId")?.Value;
+            _context.AuditLogs.Add(new AuditLog
+            {
+                UserId = int.TryParse(userId, out var id) ? id : null,
+                Action = action,
+                DateTime = DateTime.Now
+            });
         }
 
 
@@ -391,9 +500,15 @@ namespace PrintTrack.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult CreateUser(User user)
         {
+            user.username = user.username?.Trim() ?? string.Empty;
+            user.user_email = user.user_email?.Trim() ?? string.Empty;
+            ModelState.Remove(nameof(user.password));
+            ValidateUser(user, null, true);
+
             if (ModelState.IsValid)
             { 
                 user.password = BCrypt.Net.BCrypt.HashPassword(user.password);
+                user.MustChangePassword = true;
                 _context.Users.Add(user);
                 _context.SaveChanges();
                 return RedirectToAction(nameof(User_Management));
@@ -418,12 +533,25 @@ namespace PrintTrack.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult EditUser(User updateUser)
         {
+            updateUser.username = updateUser.username?.Trim() ?? string.Empty;
+            updateUser.user_email = updateUser.user_email?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(updateUser.password))
+            {
+                ModelState.Remove(nameof(PrintTrack.Models.User.password));
+            }
             var existingUser = _context.Users.Find(updateUser.Id);
 
             if (existingUser == null)
             {
                 return NotFound();
             }
+
+            ValidateUser(updateUser, updateUser.Id, false);
+            if (!ModelState.IsValid)
+            {
+                return View("~/Views/Admin/User_Management/EditUser.cshtml", updateUser);
+            }
+
             try
             {
                 existingUser.username = updateUser.username;
@@ -441,12 +569,63 @@ namespace PrintTrack.Controllers
                 return RedirectToAction(nameof(User_Management));
 
             }
+
             catch 
             {
                 ModelState.AddModelError(string.Empty, "An error occurred while updating the user.");
                 return View("~/Views/Admin/User_Management/EditUser.cshtml", updateUser);
             }
          
+        }
+
+        private void ValidateUser(User user, int? excludedUserId, bool passwordRequired)
+        {
+            if (string.IsNullOrWhiteSpace(user.username) || user.username.Trim().Length < 3)
+            {
+                ModelState.AddModelError(nameof(PrintTrack.Models.User.username), "Username must be at least 3 characters.");
+            }
+            else if (user.username.Trim().Length > 50)
+            {
+                ModelState.AddModelError(nameof(PrintTrack.Models.User.username), "Username must not exceed 50 characters.");
+            }
+
+            if (string.IsNullOrWhiteSpace(user.user_email))
+            {
+                ModelState.AddModelError(nameof(PrintTrack.Models.User.user_email), "Email is required.");
+            }
+            else
+            {
+                try
+                {
+                    _ = new MailAddress(user.user_email.Trim());
+                }
+                catch (FormatException)
+                {
+                    ModelState.AddModelError(nameof(PrintTrack.Models.User.user_email), "Enter a valid email address.");
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(user.user_role) ||
+                (user.user_role != "Admin" && user.user_role != "Staff"))
+            {
+                ModelState.AddModelError(nameof(PrintTrack.Models.User.user_role), "Select a valid role.");
+            }
+
+            var normalizedUsername = user.username?.Trim();
+            var normalizedEmail = user.user_email?.Trim();
+            if (_context.Users.Any(existing =>
+                    existing.Id != excludedUserId &&
+                    (existing.username.ToUpper() == normalizedUsername!.ToUpper() ||
+                     existing.user_email.ToUpper() == normalizedEmail!.ToUpper())))
+            {
+                ModelState.AddModelError(string.Empty, "Username or email is already in use.");
+            }
+
+            if (passwordRequired && string.IsNullOrWhiteSpace(user.password))
+            {
+                ModelState.AddModelError(nameof(PrintTrack.Models.User.password), "Password is required.");
+            }
+
         }
 
         // POST: Admin/DeleteUser

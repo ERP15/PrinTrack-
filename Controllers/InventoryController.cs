@@ -299,9 +299,40 @@ namespace PrintTrack.Controllers
             {
                 csv.AppendLine($"\"{item.ItemID}\",\"{item.ItemName}\",\"{item.Category ?? ""}\",\"{item.Size ?? "N/A"}\",\"{item.Color ?? "N/A"}\",\"{item.Layer ?? "N/A"}\",\"{item.Quantity}\",\"{item.Unit}\",\"{item.UnitPrice}\",\"{item.ReorderLevel}\",\"{item.Status ?? "N/A"}\",\"{item.DateAdded:yyyy-MM-dd HH:mm:ss}\"");
             }
-            
+
             var bytes = Encoding.UTF8.GetBytes(csv.ToString());
             return File(bytes, "text/csv", $"Inventory_{DateTime.Now:yyyyMMddHHmmss}.csv");
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ExportInventoryToPdf(string status, string category)
+        {
+            var queryInventory = _context.Inventory
+                .Include(i => i.CategoryNavigation)
+                .AsQueryable();
+
+            if (!string.IsNullOrEmpty(status))
+            {
+                queryInventory = queryInventory.Where(i => i.Status == status);
+            }
+
+            if (!string.IsNullOrEmpty(category))
+            {
+                queryInventory = queryInventory.Where(i => i.Category == category);
+            }
+
+            var inventoryItems = await queryInventory
+                .OrderBy(i => i.ItemName)
+                .ToListAsync();
+
+            return new Rotativa.AspNetCore.ViewAsPdf("~/Views/Admin/InventoryReportPDF.cshtml", inventoryItems)
+            {
+                FileName = $"InventoryReport_{DateTime.Now:yyyyMMdd}.pdf",
+                PageSize = Rotativa.AspNetCore.Options.Size.A4,
+                PageOrientation = Rotativa.AspNetCore.Options.Orientation.Landscape,
+                PageMargins = new Rotativa.AspNetCore.Options.Margins(20, 20, 40, 20),
+                CustomSwitches = "--footer-center \"Page [page] of [topage]\" --footer-font-size \"10\" --footer-spacing 5 --footer-line"
+            };
         }
     }
 }
