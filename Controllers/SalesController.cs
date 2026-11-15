@@ -5,6 +5,7 @@ using PrintTrack.Models;
 using System.Security.Claims;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 
 namespace PrintTrack.Controllers
@@ -34,17 +35,70 @@ namespace PrintTrack.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult SaveSale([FromBody] SaleRequest request)
         {
+            if (request == null)
+            {
+                return Json(new { success = false, message = "Invalid transaction request." });
+            }
+
             using var transaction = _context.Database.BeginTransaction();
             try
             {
-                var grandTotal = request?.GrandTotal ?? 0m;
-                var cartItems = request?.CartItems ?? new List<SalesDetails>();
-                var paymentMethod = request?.PaymentMethod ?? "Cash";
+                var grandTotal = request.GrandTotal;
+                var cartItems = request.CartItems ?? new List<SalesDetails>();
+                var paymentMethod = request.PaymentMethod;
 
-                // Validate grand total
-                if (grandTotal <= 0)
+                if (cartItems.Count == 0)
                 {
-                    return Json(new { success = false, message = "Grand total must be greater than 0" });
+                    return Json(new { success = false, message = "At least one item or service is required." });
+                }
+
+                if (grandTotal <= 0 || cartItems.Any(item =>
+                    item.Quantity < 1 ||
+                    item.UnitPrice <= 0 ||
+                    item.SubTotal <= 0))
+                {
+                    return Json(new { success = false, message = "Transaction items must have valid quantities and prices." });
+                }
+
+                if (paymentMethod != "Cash" && paymentMethod != "GCash" && paymentMethod != "Credit")
+                {
+                    return Json(new { success = false, message = "Invalid payment method." });
+                }
+
+                var calculatedTotal = cartItems.Sum(item => item.Quantity * item.UnitPrice);
+                if (Math.Abs(calculatedTotal - grandTotal) > 0.01m)
+                {
+                    return Json(new { success = false, message = "Transaction total is invalid." });
+                }
+
+                var validServiceTypes = new[] { "Printing", "Photocopy", "Lamination" };
+                if (cartItems.Any(item =>
+                    (item.ServiceType != null &&
+                     (!validServiceTypes.Contains(item.ServiceType) || item.ItemID.HasValue)) ||
+                    (item.ServiceType == null && !item.ItemID.HasValue)))
+                {
+                    return Json(new { success = false, message = "Invalid item or service selection." });
+                }
+
+                foreach (var service in cartItems.Where(item => item.ServiceType != null))
+                {
+                    if (string.IsNullOrWhiteSpace(service.ServiceDetails))
+                    {
+                        return Json(new { success = false, message = "Service details are required." });
+                    }
+
+                    try
+                    {
+                        using var serviceDetails = JsonDocument.Parse(service.ServiceDetails);
+                        if (serviceDetails.RootElement.ValueKind != JsonValueKind.Object)
+                        {
+                            return Json(new { success = false, message = "Invalid service details." });
+                        }
+                    }
+                    catch (JsonException)
+                    {
+                        return Json(new { success = false, message = "Invalid service details." });
+                    }
                 }
 
                 // Get current user ID from claims
@@ -66,9 +120,21 @@ namespace PrintTrack.Controllers
                             return Json(new { success = false, message = $"Item with ID {item.ItemID} not found" });
                         }
 
+                        if (inventoryItem.Status != null &&
+                            inventoryItem.Status != "Active" &&
+                            inventoryItem.Status != "Low Stock")
+                        {
+                            return Json(new { success = false, message = $"Item {inventoryItem.ItemName} is not available" });
+                        }
+
                         if (item.Quantity > inventoryItem.Quantity)
                         {
                             return Json(new { success = false, message = $"Not enough stock for item {inventoryItem.ItemName}" });
+                        }
+
+                        if (item.UnitPrice != inventoryItem.UnitPrice)
+                        {
+                            return Json(new { success = false, message = $"Invalid price for item {inventoryItem.ItemName}" });
                         }
                     }
                 }
@@ -86,9 +152,14 @@ namespace PrintTrack.Controllers
                 // If credit sale, add client name and due date
                 if (paymentMethod == "Credit")
                 {
-                    if (string.IsNullOrWhiteSpace(request?.ClientName))
+                    if (string.IsNullOrWhiteSpace(request.ClientName))
                     {
                         return Json(new { success = false, message = "Client name is required for credit sales" });
+                    }
+
+                    if (request.ClientName.Trim().Length > 100)
+                    {
+                        return Json(new { success = false, message = "Client name is too long." });
                     }
 
                     if (request.DueDate == null || request.DueDate <= DateTime.Now)
@@ -128,6 +199,13 @@ namespace PrintTrack.Controllers
                     }
                 }
 
+                _context.SaveChanges();
+                _context.AuditLogs.Add(new AuditLog
+                {
+                    UserId = userId,
+                    Action = $"Recorded sale #{sale.SaleID} for {grandTotal:N2} ({paymentMethod}).",
+                    DateTime = DateTime.Now
+                });
                 _context.SaveChanges();
                 transaction.Commit();
 

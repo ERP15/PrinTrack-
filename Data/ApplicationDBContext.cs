@@ -38,6 +38,12 @@ namespace PrintTrack.Data
              .WithMany()
              .HasForeignKey(s => s.ProcessedBy)
              .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Models.AuditLog>()
+                .HasOne(log => log.User)
+                .WithMany()
+                .HasForeignKey(log => log.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
 
         public DbSet<Models.User> Users  { get; set; }
@@ -50,5 +56,6 @@ namespace PrintTrack.Data
         public DbSet<MFASettings> MFASettings { get; set; }
 
         public DbSet<MFAVerificationAttempt> MFAVerificationAttempts { get; set; }
+        public DbSet<Models.AuditLog> AuditLogs { get; set; }
     }
 }

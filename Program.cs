@@ -1,5 +1,6 @@
 ﻿using System.Threading.RateLimiting;
 using System.Diagnostics;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
@@ -52,6 +53,7 @@ builder.Services.AddScoped<IMFAService, MFAServices>();
 builder.Services.AddScoped<IDatabaseBackupService, DatabaseBackupService>();
 builder.Services.AddHttpClient<DatabaseBackupService>();
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<SessionActivityService>();
 
 // Authentication (cookie)
 builder.Services
@@ -65,7 +67,7 @@ builder.Services
         options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
         options.Cookie.SameSite = SameSiteMode.Strict; // stricter
         options.SlidingExpiration = true;
-        options.ExpireTimeSpan = TimeSpan.FromHours(2);
+        options.ExpireTimeSpan = TimeSpan.FromSeconds(SessionActivityService.TimeoutSeconds);
     });
 
 builder.Services.AddAuthorization();
@@ -82,6 +84,13 @@ builder.Services.AddHttpClient("ForecastAPI", c =>
 // Optionally register a global antiforgery policy here.
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDBContext>();
+    await dbContext.Database.MigrateAsync();
+}
+
 var pythonExcutable = GetPythonExecutable();
 
 var pythonAPIPath = Path.Combine(AppContext.BaseDirectory,"..","..","..","PythonAPI","app.py");
@@ -214,6 +223,54 @@ app.Use(async (context, next) =>
 });
 
 app.UseAuthentication();
+
+app.Use(async (context, next) =>
+{
+    if (context.User.Identity?.IsAuthenticated == true)
+    {
+        var sessionActivity = context.RequestServices.GetRequiredService<SessionActivityService>();
+        var sessionId = context.User.FindFirst("SessionId")?.Value;
+
+        if (!sessionActivity.IsActive(sessionId))
+        {
+            sessionActivity.Remove(sessionId);
+            await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
+            var acceptHeader = context.Request.Headers["Accept"].FirstOrDefault();
+            if (context.Request.Path.StartsWithSegments("/Login/Activity") ||
+                (acceptHeader?.Contains("application/json", StringComparison.OrdinalIgnoreCase) ?? false))
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+
+            context.Response.Redirect("/Login/Login?expired=true");
+            return;
+        }
+
+        sessionActivity.Touch(sessionId!);
+        context.Response.Headers["Cache-Control"] = "no-store, no-cache";
+        context.Response.Headers["Pragma"] = "no-cache";
+        context.Response.Headers["Expires"] = "0";
+    }
+
+    var mustChangePassword = context.User.FindFirst("MustChangePassword")?.Value;
+    var path = context.Request.Path;
+    var isPasswordChangeRequest = path.StartsWithSegments("/Login/ChangePassword") ||
+                                  path.StartsWithSegments("/Login/Logout");
+
+    if (context.User.Identity?.IsAuthenticated == true &&
+        bool.TryParse(mustChangePassword, out var mustChange) &&
+        mustChange &&
+        !isPasswordChangeRequest)
+    {
+        context.Response.Redirect("/Login/ChangePassword");
+        return;
+    }
+
+    await next();
+});
+
 app.UseAuthorization();
 
 app.MapControllerRoute(

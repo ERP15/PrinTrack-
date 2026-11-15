@@ -19,24 +19,26 @@ namespace PrintTrack.Controllers
         private readonly IMemoryCache _memoryCache;
         private readonly ILogger<LoginController> _logger;
         private readonly IMFAService _mfaService;
+        private readonly SessionActivityService _sessionActivity;
 
         private static readonly MemoryCacheEntryOptions _failedAttemptOptions = new MemoryCacheEntryOptions
         {
             AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15)
         };
 
-        public LoginController(ApplicationDBContext context, IEmailServices emailServices, IMemoryCache memoryCache, IMFAService mfaService, ILogger<LoginController> logger)
+        public LoginController(ApplicationDBContext context, IEmailServices emailServices, IMemoryCache memoryCache, IMFAService mfaService, ILogger<LoginController> logger, SessionActivityService sessionActivity)
         {
             _context = context;
             _emailService = emailServices;
             _memoryCache = memoryCache;
             _mfaService = mfaService;
             _logger = logger;
+            _sessionActivity = sessionActivity;
         }
 
         [AllowAnonymous]
         [HttpGet]
-        public IActionResult Login()
+        public IActionResult Login(bool expired = false)
         {
             if (User.Identity?.IsAuthenticated == true)
             {
@@ -50,6 +52,7 @@ namespace PrintTrack.Controllers
                 }
             }
 
+            ViewBag.SessionExpired = expired;
             return View(new User());
         }
 
@@ -60,7 +63,7 @@ namespace PrintTrack.Controllers
         {
             if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
             {
-                ModelState.AddModelError(string.Empty, "Please fill in all fields.");
+                ModelState.AddModelError(string.Empty, "Incorrect username or password.");
                 return View(new User());
             }
 
@@ -82,7 +85,7 @@ namespace PrintTrack.Controllers
             if (auth_user == null || !BCrypt.Net.BCrypt.Verify(password, auth_user.password))
             {
                 
-                ModelState.AddModelError("", "Invalid username, email or password.");
+                ModelState.AddModelError("", "Incorrect username or password.");
                 _memoryCache.Set(attemptKey, attempts + 1, _failedAttemptOptions);
                 return View(new User());
             }
@@ -110,6 +113,12 @@ namespace PrintTrack.Controllers
             }
           
             await SignInUser(auth_user);
+            await RecordLoginAuditAsync(auth_user);
+
+            if (auth_user.MustChangePassword)
+            {
+                return RedirectToAction(nameof(ChangePassword));
+            }
 
             if (auth_user.user_role == "Admin")
             {
@@ -188,6 +197,12 @@ namespace PrintTrack.Controllers
             _memoryCache.Remove($"mfa-pending:{model.UserId}");
 
             await SignInUser(user);
+            await RecordLoginAuditAsync(user);
+            if (user.MustChangePassword)
+            {
+                return RedirectToAction(nameof(ChangePassword));
+            }
+
             if (user.user_role == "Admin")
             {
                 return RedirectToAction("Dashboard", "Admin");
@@ -207,15 +222,77 @@ namespace PrintTrack.Controllers
                 new Claim(ClaimTypes.Name, user.username),
                 new Claim(ClaimTypes.Email, user.user_email),
                 new Claim(ClaimTypes.Role, user.user_role),
-                new Claim("UserId", user.Id.ToString())
+                new Claim("UserId", user.Id.ToString()),
+                new Claim("MustChangePassword", user.MustChangePassword.ToString()),
+                new Claim("SessionId", _sessionActivity.StartSession())
             };
             var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             var authProperties = new AuthenticationProperties
             {
                 IsPersistent = true,
-                ExpiresUtc = DateTimeOffset.UtcNow.AddHours(1)
+                ExpiresUtc = DateTimeOffset.UtcNow.AddSeconds(SessionActivityService.TimeoutSeconds)
             };
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(claimsIdentity), authProperties);
+        }
+
+        private async Task RecordLoginAuditAsync(User user)
+        {
+            _context.AuditLogs.Add(new AuditLog
+            {
+                UserId = user.Id,
+                Action = "Successful login.",
+                DateTime = DateTime.Now
+            });
+            await _context.SaveChangesAsync();
+        }
+
+        [Authorize]
+        [HttpGet]
+        public IActionResult ChangePassword()
+        {
+            return View(new ChangePasswordViewModel());
+        }
+
+        [Authorize]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var userIdClaim = User.FindFirst("UserId");
+            if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out var userId))
+            {
+                return RedirectToAction(nameof(Login));
+            }
+
+            var user = await _context.Users.FindAsync(userId);
+            if (user == null)
+            {
+                await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                return RedirectToAction(nameof(Login));
+            }
+
+            if (!BCrypt.Net.BCrypt.Verify(model.CurrentPassword, user.password))
+            {
+                ModelState.AddModelError(nameof(model.CurrentPassword), "Current password is incorrect.");
+                return View(model);
+            }
+
+            user.password = BCrypt.Net.BCrypt.HashPassword(model.NewPassword);
+            user.MustChangePassword = false;
+            await _context.SaveChangesAsync();
+            await SignInUser(user);
+
+            if (user.user_role == "Admin")
+            {
+                return RedirectToAction("Dashboard", "Admin");
+            }
+
+            return RedirectToAction("Sales", "Staff");
         }
 
         private string MaskEmail(string email)
@@ -241,8 +318,17 @@ namespace PrintTrack.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
+            _sessionActivity.Remove(User.FindFirst("SessionId")?.Value);
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return RedirectToAction("Login", "Login");
+        }
+
+        [Authorize]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Activity()
+        {
+            return Ok();
         }
 
         [AllowAnonymous]

@@ -10,7 +10,10 @@ namespace PrintTrack.Models
         public string token { get; set; } = null!;
 
         [Required]
-        [MinLength(6, ErrorMessage = "Password must be at least 6 characters.")]
+        [StringLength(128, MinimumLength = 8,
+            ErrorMessage = "Password must be between 8 and 128 characters.")]
+        [RegularExpression(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$",
+            ErrorMessage = "Password must include uppercase, lowercase, a number, and a special character.")]
         [DataType(DataType.Password)]
         public string password { get; set; } = null!;
 
