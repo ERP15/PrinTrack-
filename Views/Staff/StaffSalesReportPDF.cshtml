@@ -99,6 +99,11 @@
             border-color: #d1d5db;
         }
 
+        /* Add page break handling */
+        table {
+            margin-bottom: 10px;
+        }
+
         /* Highlight currency columns */
         td:nth-child(6),
         td:nth-child(7) {
@@ -107,8 +112,9 @@
             color: #059669;
         }
 
-        /* Center align numeric columns */
-        td:nth-child(5) {
+        /* Center align numeric and status columns */
+        td:nth-child(5),
+        td:nth-child(11) {
             text-align: center;
         }
 
@@ -118,14 +124,90 @@
             color: #9ca3af;
             font-size: 12px;
         }
+
+        /* Payment Method Badge */
+        .payment-method-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 12px;
+            margin-left: 15px;
+            vertical-align: middle;
+        }
+
+        .badge-cash {
+            background-color: #d1fae5;
+            color: #065f46;
+            border: 1px solid #6ee7b7;
+        }
+
+        .badge-credit {
+            background-color: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fcd34d;
+        }
+
+        .badge-gcash {
+            background-color: #dbeafe;
+            color: #0c2d6b;
+            border: 1px solid #93c5fd;
+        }
+
+        .badge-all {
+            background-color: #e5e7eb;
+            color: #374151;
+            border: 1px solid #9ca3af;
+        }
+
+        .header-with-badge {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+        }
+
+        .header-title {
+            flex: 1;
+        }
     </style>
 </head>
 
 <body>
     <div class="page-container">
         <div class="header">
-            <h1>Sales Report</h1>
-            <p>Printing Shop Inventory and Sales Management System</p>
+            <div class="header-with-badge">
+                <div class="header-title">
+                    <h1>Sales Report</h1>
+                    <p>Printing Shop Inventory and Sales Management System</p>
+                </div>
+                <div>
+                    @{
+                        string badgeClass = "badge-all";
+                        string displayMethod = "All Payment Methods";
+
+                        if (!string.IsNullOrEmpty(Model.PaymentMethod))
+                        {
+                            switch (Model.PaymentMethod.ToLower())
+                            {
+                                case "cash":
+                                    badgeClass = "badge-cash";
+                                    displayMethod = "Cash";
+                                    break;
+                                case "credit":
+                                    badgeClass = "badge-credit";
+                                    displayMethod = "Credit";
+                                    break;
+                                case "gcash":
+                                    badgeClass = "badge-gcash";
+                                    displayMethod = "GCash";
+                                    break;
+                            }
+                        }
+                    }
+                    <span class="payment-method-badge @badgeClass">@displayMethod</span>
+                </div>
+            </div>
 
             <div class="report-info">
                 <strong>Report Period:</strong>
@@ -172,8 +254,10 @@
                     <th>Unit Price</th>
                     <th>Subtotal</th>
                     <th>Date</th>
-                    <th>Processed By</th>
                     <th>Payment Method</th>
+                    <th>Client</th>
+                    <th>Status</th>
+                    <th>Processed By</th>
                 </tr>
             </thead>
 
@@ -218,7 +302,7 @@
                                                 <span>Photocopy (Xerox)</span>
                                                 break;
                                             case "Lamination":
-                                                <span>Lamination</span>
+                                                    <span>Lamination</span>
                                                 break;
                                             default:
                                                 <span>Retail</span>
@@ -234,8 +318,10 @@
                                 <td>₱@detail.UnitPrice</td>
                                 <td>₱@detail.SubTotal</td>
                                 <td>@sale.TransactionDate.ToString("MMM dd, yyyy hh:mm tt")</td>
-                                <td>@sale.ProcessedByUser?.username</td>
                                 <td>@sale.PaymentMethod</td>
+                                <td>@(sale.ClientName ?? "-")</td>
+                                <td>@sale.PaymentStatus</td>
+                                <td>@sale.ProcessedByUser?.username</td>
                             </tr>
                         }
                     }
@@ -243,7 +329,7 @@
                 else
                 {
                     <tr>
-                        <td colspan="10" class="empty-state">No sales data available for the selected period.</td>
+                        <td colspan="12" class="empty-state">No sales data available for the selected period.</td>
                     </tr>
                 }
             </tbody>

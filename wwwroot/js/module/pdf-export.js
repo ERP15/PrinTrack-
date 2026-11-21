@@ -21,13 +21,13 @@ const PdfExportModule = (function () {
                 const endDate = endInput?.value || '';
                 const paymentMethod = paymentMethodSelect?.value || '';
 
-                // ✅ DEBUG: Log the exact values from form
-                console.log('PDF Export - Form Values:', {
-                    startDate,
-                    endDate,
-                    paymentMethod,
-                    formElement: form
-                });
+                //// ✅ DEBUG: Log the exact values from form
+                //console.log('PDF Export - Form Values:', {
+                //    startDate,
+                //    endDate,
+                //    paymentMethod,
+                //    formElement: form
+                //});
 
                 // Build URL using URLSearchParams for proper encoding
                 const params = new URLSearchParams();
@@ -49,15 +49,26 @@ const PdfExportModule = (function () {
             staffExportPdfBtn.addEventListener("click", function (e) {
                 e.preventDefault();
 
+
+                const form = document.getElementById("filterForm");
+                if (!form) {
+                    console.error("Filter form not found");
+                    return;
+                }
+
+
                 const startInput = document.getElementById("startDate");
                 const endInput = document.getElementById("endDate");
+                const paymentMethodSelect = document.getElementById("paymentMethod");
 
                 const startDate = startInput?.value || '';
                 const endDate = endInput?.value || '';
+                const paymentMethod = paymentMethodSelect?.value || '';
 
                 const params = new URLSearchParams();
                 if (startDate) params.append('startDate', startDate);
                 if (endDate) params.append('endDate', endDate);
+                params.append('paymentMethod', paymentMethod); 
 
                 const url = `/Staff/StaffSalesReportPDF?${params.toString()}`;
                 

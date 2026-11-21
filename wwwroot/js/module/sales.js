@@ -32,9 +32,14 @@ const SalesModule = (function () {
             // Show/hide printing section
             if (serviceType === 'Printing' || serviceType === 'Photocopy') {
                 $('#printingSection').slideDown();
+                $('#laminationSection').slideUp();
                 loadPaperItems();
+            } else if (serviceType === 'Lamination') {
+                $('#laminationSection').slideDown();
+                $('#printingSection').slideUp();
             } else {
                 $('#printingSection').slideUp();
+                $('#laminationSection').slideUp();
             }
 
             displayItems(serviceType === 'Retail' ? allItems : []);
@@ -167,45 +172,62 @@ const SalesModule = (function () {
         // Add service to cart button
         $(document).on('click', '#addServiceToCart', function () {
             const serviceType = currentServiceType;
-            const paperItemValue = $('#paperItem').val();
-            const paperItemText = $('#paperItem option:selected').text();
-            const paperSize = $('#paperSize').val();
-            const printColor = $('#printColor').val();
-            const pageCount = Number($('#pageCount').val());
-            const copies = Number($('#copies').val());
-            const printSide = $('#printSide').val();
 
             if (!['Printing', 'Photocopy', 'Lamination'].includes(serviceType)) {
                 alert('Please select a valid service type');
                 return;
             }
 
-            if ((serviceType === 'Printing' || serviceType === 'Photocopy') && !paperItemValue) {
-                alert('Please select a paper type');
-                return;
-            }
+            let serviceDetails = {};
+            let itemName = `${serviceType}`;
+            let quantity = 1;
 
-            if (!Number.isInteger(pageCount) || pageCount < 1 || pageCount > 10000 ||
-                !Number.isInteger(copies) || copies < 1 || copies > 10000) {
-                alert('Pages and copies must be whole numbers from 1 to 10,000');
-                return;
-            }
+            if (serviceType === 'Lamination') {
+                const laminationType = $('#laminationType').val();
+                const laminationSize = $('#laminationSize').val();
+                const laminationQuantity = Number($('#laminationQuantity').val());
 
-            const servicePrice = calculateServicePrice(serviceType, pageCount, copies, printColor);
-            if (!Number.isFinite(servicePrice) || servicePrice <= 0) {
-                alert('Unable to calculate a valid service price');
-                return;
-            }
+                if (!laminationType) {
+                    alert('Please select lamination type');
+                    return;
+                }
 
-            const serviceItem = {
-                ItemID: null,
-                ItemName: `${serviceType} - ${paperItemText} (${pageCount} pages x ${copies} copies)`,
-                UnitPrice: servicePrice,
-                Quantity: 1,
-                Total: servicePrice,
-                ServiceType: serviceType,
-                ServiceDetails: {
-                    PaperType: paperItemValue || null,
+                if (!Number.isInteger(laminationQuantity) || laminationQuantity < 1 || laminationQuantity > 10000) {
+                    alert('Items must be a whole number from 1 to 10,000');
+                    return;
+                }
+
+                itemName = `${serviceType} - ${laminationType} ${laminationSize} (${laminationQuantity} items)`;
+                quantity = laminationQuantity;
+                serviceDetails = {
+                    LaminationType: laminationType,
+                    Size: laminationSize,
+                    Items: laminationQuantity
+                };
+            } else if (serviceType === 'Printing' || serviceType === 'Photocopy') {
+                const paperItemValue = $('#paperItem').val();
+                const paperItemText = $('#paperItem option:selected').text();
+                const paperSize = $('#paperSize').val();
+                const printColor = $('#printColor').val();
+                const pageCount = Number($('#pageCount').val());
+                const copies = Number($('#copies').val());
+                const printSide = $('#printSide').val();
+
+                if (!paperItemValue) {
+                    alert('Please select a paper type');
+                    return;
+                }
+
+                if (!Number.isInteger(pageCount) || pageCount < 1 || pageCount > 10000 ||
+                    !Number.isInteger(copies) || copies < 1 || copies > 10000) {
+                    alert('Pages and copies must be whole numbers from 1 to 10,000');
+                    return;
+                }
+
+                itemName = `${serviceType} - ${paperItemText} (${pageCount} pages x ${copies} copies)`;
+                quantity = 1;
+                serviceDetails = {
+                    PaperType: paperItemValue,
                     PaperTypeLabel: paperItemText,
                     PaperSize: paperSize,
                     PrintColor: printColor,
@@ -213,7 +235,23 @@ const SalesModule = (function () {
                     Copies: copies,
                     PrintSide: printSide,
                     PaperNeeded: pageCount * copies
-                }
+                };
+            }
+
+            const servicePrice = calculateServicePrice(serviceType, quantity, serviceDetails);
+            if (!Number.isFinite(servicePrice) || servicePrice <= 0) {
+                alert('Unable to calculate a valid service price');
+                return;
+            }
+
+            const serviceItem = {
+                ItemID: null,
+                ItemName: itemName,
+                UnitPrice: servicePrice,
+                Quantity: 1,
+                Total: servicePrice,
+                ServiceType: serviceType,
+                ServiceDetails: serviceDetails
             };
 
             cartItems.push(serviceItem);
@@ -221,10 +259,16 @@ const SalesModule = (function () {
             updateTotalAmount();
             togglePaymentMethodSection();
 
-            $('#paperItem').val('');
-            $('#pageCount').val(1);
-            $('#copies').val(1);
-            $('#paperNeeded').val('');
+            // Reset fields
+            if (serviceType === 'Lamination') {
+                $('#laminationType').val('');
+                $('#laminationQuantity').val(1);
+            } else {
+                $('#paperItem').val('');
+                $('#pageCount').val(1);
+                $('#copies').val(1);
+                $('#paperNeeded').val('');
+            }
 
             alert('Service added to cart!');
         });
@@ -378,25 +422,24 @@ const SalesModule = (function () {
     }
 
     // Calculate service price based on type and specifications
-    function calculateServicePrice(serviceType, pageCount, copies, printColor) {
-        const totalPages = pageCount * copies;
-        let pricePerPage = 0;
+    function calculateServicePrice(serviceType, quantity, details) {
+        let pricePerUnit = 0;
 
         switch (serviceType) {
             case 'Printing':
-                pricePerPage = printColor === 'Colored' ? 2.50 : 1.50;
-                break;
+                const printTotalPages = details.PageCount * details.Copies;
+                pricePerUnit = details.PrintColor === 'Colored' ? 2.50 : 1.50;
+                return pricePerUnit * printTotalPages;
             case 'Photocopy':
-                pricePerPage = printColor === 'Colored' ? 2.00 : 0.50;
-                break;
+                const photocopyTotalPages = details.PageCount * details.Copies;
+                pricePerUnit = details.PrintColor === 'Colored' ? 2.00 : 0.50;
+                return pricePerUnit * photocopyTotalPages;
             case 'Lamination':
-                pricePerPage = 5.00;
-                break;
+                pricePerUnit = 5.00; // ₱5 per item
+                return pricePerUnit * quantity;
             default:
-                pricePerPage = 0;
+                return 0;
         }
-
-        return pricePerPage * totalPages;
     }
 
     // Display available items

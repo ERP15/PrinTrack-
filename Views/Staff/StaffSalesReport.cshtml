@@ -16,10 +16,20 @@
                 Monitor sales transactions and generate reports.
             </p>
         </div>
-        <button type="button" id="staffExportPdfBtn" class="btn btn-danger">
+
+        <button type="submit"
+                id="staffExportPdfBtn"
+                form="filterForm"
+                formaction="@Url.Action("StaffSalesReportPDF", "Staff")"
+                formmethod="get"
+                formtarget="_blank"
+                class="btn btn-danger">
+
             <i class="fa-solid fa-file-pdf"></i>
             Export PDF
+
         </button>
+
     </div>
 
     <!-- Statistics -->
@@ -150,32 +160,85 @@
                 Filter Sales
             </h5>
         </div>
+
         <div class="card-body">
-            <form method="get" id="filterForm" class="row g-3" action="@Url.Action("StaffSalesReport", "Staff")">
-                <div class="row">
-                    <div class="col-md-5">
-                        <label>Start Date</label>
-                        <input type="date" class="form-control" id="startDate" name="startDate" value="@(ViewBag.StartDate?.ToString("yyyy-MM-dd") ?? "")">
+            @{
+                var selectedMethod = ViewBag.PaymentMethod?.ToString() ?? "";
+            }
+
+            <form method="get"
+                  id="filterForm"
+                  action="@Url.Action("StaffSalesReport", "Staff")">
+
+                <div class="row g-3 align-items-end">
+
+                    <!-- Start Date -->
+                    <div class="col-md-3">
+                        <label for="startDate" class="form-label">
+                            Start Date
+                        </label>
+
+                        <input type="date"
+                               class="form-control"
+                               id="startDate"
+                               name="startDate"
+                               value="@(ViewBag.StartDate?.ToString("yyyy-MM-dd") ?? "")" />
                     </div>
-                    <div class="col-md-5">
-                        <label>End Date</label>
-                        <input type="date" class="form-control" id="endDate" name="endDate" value="@(ViewBag.EndDate?.ToString("yyyy-MM-dd") ?? "")">
+
+                    <!-- End Date -->
+                    <div class="col-md-3">
+                        <label for="endDate" class="form-label">
+                            End Date
+                        </label>
+
+                        <input type="date"
+                               class="form-control"
+                               id="endDate"
+                               name="endDate"
+                               value="@(ViewBag.EndDate?.ToString("yyyy-MM-dd") ?? "")" />
                     </div>
-                    <div class="col-md-4">
-                        <label>Payment Method</label>
-                        <select name="paymentMethod" class="form-control">
-                            <option value="">All Payment Methods</option>
-                            <option value="Cash" selected=@(ViewBag.PaymentMethod == "Cash" ? "selected" : "")>Cash</option>
-                            <option value="GCash" selected=@(ViewBag.PaymentMethod == "GCash" ? "selected" : "")>GCash</option>
-                            <option value="Credit" selected=@(ViewBag.PaymentMethod == "Credit" ? "selected" : "")>Credit</option>
+
+                    <!-- Payment Method -->
+                    <div class="col-md-3">
+                        <label for="paymentMethod" class="form-label">
+                            Payment Method
+                        </label>
+
+                        <select name="paymentMethod"
+                                id="paymentMethod"
+                                class="form-select">
+
+                            <option value=""
+                                    selected="@(string.IsNullOrWhiteSpace(selectedMethod) ? "selected" : null)">
+                                All Payment Methods
+                            </option>
+
+                            <option value="Cash"
+                                    selected="@(selectedMethod == "Cash" ? "selected" : null)">
+                                Cash
+                            </option>
+
+                            <option value="GCash"
+                                    selected="@(selectedMethod == "GCash" ? "selected" : null)">
+                                GCash
+                            </option>
+
+                            <option value="Credit"
+                                    selected="@(selectedMethod == "Credit" ? "selected" : null)">
+                                Credit
+                            </option>
+
                         </select>
                     </div>
-                    <div class="col-md-2 d-flex align-items-end gap-2">
-                        <button type="submit" class="btn btn-success flex-grow-1">
-                            <i class="fa-solid fa-filter"></i>
-                            Filter
+
+                    <!-- Filter Button -->
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-success w-100">
+                            <i class="fa-solid fa-filter me-1"></i>
+                            Apply Filters
                         </button>
                     </div>
+
                 </div>
             </form>
         </div>

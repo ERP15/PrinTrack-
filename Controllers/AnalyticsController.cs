@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using PrintTrack.Data;
 using PrintTrack.Models;
+using PrintTrack.Services;
 using Rotativa.AspNetCore;
 using Rotativa.AspNetCore.Options;
 using System.Text;
@@ -17,12 +18,14 @@ namespace PrintTrack.Controllers
         private readonly ApplicationDBContext _context;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly ILogger<AnalyticsController> _logger;
+        private readonly IPythonApiClient _pythonApiClient;
 
-        public AnalyticsController(ApplicationDBContext context, IHttpClientFactory httpClientFactory, ILogger<AnalyticsController> logger)
+        public AnalyticsController(ApplicationDBContext context, IHttpClientFactory httpClientFactory, ILogger<AnalyticsController> logger, IPythonApiClient pythonApiClient)
         {
             _context = context;
             _httpClientFactory = httpClientFactory;
             _logger = logger;
+            _pythonApiClient = pythonApiClient;
         }
 
         public async Task<IActionResult> AnalyticDashboard(string period = "today", DateTime? startDate = null, DateTime? endDate = null)
@@ -384,21 +387,22 @@ namespace PrintTrack.Controllers
                     })
                     .ToList();
 
-                var jsonData = JsonConvert.SerializeObject(forecastInput);
-                var client = _httpClientFactory.CreateClient("ForecastAPI");
-                var content = new StringContent(jsonData, Encoding.UTF8, "application/json");
-                var response = await client.PostAsync("forecast", content);
-                var responseBody = await response.Content.ReadAsStringAsync();
+                //var jsonData = JsonConvert.SerializeObject(forecastInput);
+                //var client = _httpClientFactory.CreateClient("ForecastAPI");
+                //var content = new StringContent(jsonData, Encoding.UTF8, "application/json");
+                //var response = await client.PostAsync("forecast", content);
+                var responseBody = await _pythonApiClient.CallForecastAsync(forecastInput);
+                _logger.LogInformation("Forecast API response: {Response}", responseBody);
 
-                if (!response.IsSuccessStatusCode)
-                {
-                    _logger.LogWarning(
-                        "Forecast API returned {StatusCode}: {Response}",
-                        response.StatusCode,
-                        responseBody
-                    );
-                    return null;
-                }
+                //if (!response.IsSuccessStatusCode)
+                //{
+                //    _logger.LogWarning(
+                //        "Forecast API returned {StatusCode}: {Response}",
+                //        response.StatusCode,
+                //        responseBody
+                //    );
+                //    return null;
+                //}
 
                 return responseBody;
             }
