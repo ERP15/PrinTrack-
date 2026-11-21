@@ -99,22 +99,31 @@ namespace PrintTrack.Controllers
                 .Include(s => s.ProcessedByUser)
                 .AsQueryable();
 
-            // Apply date filters - work independently
+            // Apply Start Date Filter
             if (startDate.HasValue)
             {
-                querySales = querySales.Where(s => s.TransactionDate.Date >= startDate.Value.Date);
+                querySales = querySales.Where(s =>
+                    s.TransactionDate >= startDate.Value.Date);
             }
 
+            // Apply End Date Filter
             if (endDate.HasValue)
             {
-                var endDatePlusOne = endDate.Value.AddDays(1).Date;
-                querySales = querySales.Where(s => s.TransactionDate.Date < endDatePlusOne);
+                var endOfDay = endDate.Value.Date
+                    .AddDays(1)
+                    .AddTicks(-1);
+
+                querySales = querySales.Where(s =>
+                    s.TransactionDate <= endOfDay);
             }
 
-            // Apply payment method filter only if specified
+            // Apply Payment Method Filter
             if (!string.IsNullOrWhiteSpace(paymentMethod))
             {
-                querySales = querySales.Where(s => s.PaymentMethod == paymentMethod);
+                paymentMethod = paymentMethod.Trim();
+
+                querySales = querySales.Where(s =>
+                    s.PaymentMethod == paymentMethod);
             }
 
             var salesList = querySales.OrderByDescending(s => s.TransactionDate).ToList();
@@ -124,7 +133,7 @@ namespace PrintTrack.Controllers
                 Sales = salesList,
                 StartDate = startDate,
                 EndDate = endDate,
-                PaymentMethod = paymentMethod
+                PaymentMethod = paymentMethod ?? ""
             };
 
             return new Rotativa.AspNetCore.ViewAsPdf("~/Views/Staff/StaffSalesReportPDF.cshtml", viewModel)
