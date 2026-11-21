@@ -6,21 +6,27 @@
 <form asp-action="Create">
     <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
-    <div class="mb-3">
+    <!-- Item Name: Always visible -->
+    <div class="mb-3" data-field="ItemName">
         <label asp-for="ItemName">Item Name</label>
         <input asp-for="ItemName" class="form-control" />
         <span asp-validation-for="ItemName" class="text-danger"></span>
     </div>
 
+    <!-- Category Selection: Required -->
     <div class="mb-3">
         <label asp-for="CategoryID">Category <span class="text-danger">*</span></label>
         <select asp-for="CategoryID" id="CategoryID" class="form-control" asp-items="@(new SelectList(ViewBag.Categories, "CategoryID", "CategoryName"))">
             <option value="">-- Select Category --</option>
         </select>
+        <small class="form-text text-muted">
+            Selecting a category will adjust the available fields
+        </small>
         <span asp-validation-for="CategoryID" class="text-danger"></span>
     </div>
 
-    <div class="mb-3">
+    <!-- Color: Hidden for Receipt Paper -->
+    <div class="mb-3" data-field="Color" style="display: none;">
         <label asp-for="Color">Color</label>
         <select asp-for="Color" class="form-control">
             <option value="">-- Select Color --</option>
@@ -33,7 +39,7 @@
         <span asp-validation-for="Color" class="text-danger"></span>
     </div>
 
-    <!-- DYNAMIC LAYER FIELD -->
+    <!-- Layer: Visible for Carbonless Paper only -->
     <div class="mb-3" id="layerDiv" style="display: none;">
         <label asp-for="Layer">Layer</label>
         <select asp-for="Layer" id="LayerSelect" class="form-control">
@@ -42,7 +48,8 @@
         <span asp-validation-for="Layer" class="text-danger"></span>
     </div>
 
-    <div class="mb-3">
+    <!-- Size: Visible for Bond Paper, Carbonless Paper, Copy Paper, Newsprint -->
+    <div class="mb-3" data-field="Size" style="display: none;">
         <label asp-for="Size">Size</label>
         <select asp-for="Size" class="form-control">
             <option value="">-- Select Size --</option>
@@ -53,13 +60,15 @@
         <span asp-validation-for="Size" class="text-danger"></span>
     </div>
 
-    <div class="mb-3">
+    <!-- Quantity: Visible for all categories -->
+    <div class="mb-3" data-field="Quantity" style="display: none;">
         <label asp-for="Quantity">Quantity</label>
         <input asp-for="Quantity" class="form-control" type="number" min="0" />
         <span asp-validation-for="Quantity" class="text-danger"></span>
     </div>
 
-    <div class="mb-3">
+    <!-- Unit: Visible for all except Receipt Paper -->
+    <div class="mb-3" data-field="Unit" style="display: none;">
         <label asp-for="Unit">Unit</label>
         <select asp-for="Unit" class="form-control">
             <option value="">-- Select Unit --</option>
@@ -70,14 +79,15 @@
         <span asp-validation-for="Unit" class="text-danger"></span>
     </div>
 
-    <div class="mb-3">
+    <!-- Unit Price: Visible for all except Receipt Paper -->
+    <div class="mb-3" data-field="UnitPrice" style="display: none;">
         <label asp-for="UnitPrice">Unit Price</label>
         <input asp-for="UnitPrice" class="form-control" type="number" min="0.01" step="0.01" />
         <span asp-validation-for="UnitPrice" class="text-danger"></span>
     </div>
 
-    <!-- Reorder Level: Optional Field -->
-    <div class="mb-3">
+    <!-- Reorder Level: Visible for all categories -->
+    <div class="mb-3" data-field="ReorderLevel" style="display: none;">
         <label for="ReorderLevelInput">
             Reorder Level <small class="text-muted">(Optional)</small>
         </label>
@@ -94,14 +104,20 @@
         </small>
     </div>
 
-    <button type="submit" class="btn btn-success">Save</button>
-    <a asp-action="InventoryItems" class="btn btn-secondary">Cancel</a>
+    <!-- Form Actions -->
+    <div class="mt-4">
+        <button type="submit" class="btn btn-success">Save</button>
+        <a asp-action="InventoryItems" class="btn btn-secondary">Cancel</a>
+    </div>
 </form>
 
 @section Scripts {
     @{
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
     }
+
+    <!-- Load inventory form module -->
+    <script src="~/js/module/inventory-form.js"></script>
 
     <script>
         // Layer options passed from controller
@@ -118,9 +134,6 @@
 
             // Check if this category has layer options
             if (layerOptions[selectedText] && layerOptions[selectedText].length > 0) {
-                // Show the layer div
-                layerDiv.style.display = 'block';
-
                 // Add layer options
                 layerOptions[selectedText].forEach(function(layer) {
                     var option = document.createElement('option');
@@ -128,10 +141,6 @@
                     option.textContent = layer;
                     layerSelect.appendChild(option);
                 });
-            } else {
-                // Hide the layer div if no layers available
-                layerDiv.style.display = 'none';
-                layerSelect.value = '';
             }
         });
 

@@ -54,6 +54,7 @@ builder.Services.AddScoped<IDatabaseBackupService, DatabaseBackupService>();
 builder.Services.AddHttpClient<DatabaseBackupService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<SessionActivityService>();
+builder.Services.AddHttpClient<IPythonApiClient, PythonApiClient>();
 
 // Authentication (cookie)
 builder.Services

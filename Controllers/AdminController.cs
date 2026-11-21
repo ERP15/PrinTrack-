@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.EntityFrameworkCore;
 using PrintTrack.Data;
+using PrintTrack.Services;
 using PrintTrack.Models;
 using Rotativa.AspNetCore;
 using System.Net.Mail;
@@ -656,5 +657,29 @@ namespace PrintTrack.Controllers
             return RedirectToAction(nameof(User_Management));
         }
 
+        [HttpPost]
+        public async Task<IActionResult> BackupDatabase()
+        {
+            try
+            {
+                var backupService = HttpContext.RequestServices.GetRequiredService<IDatabaseBackupService>();
+                var result = await backupService.BackupDatabaseAsync();
+
+                if (result.Success)
+                {
+                    AddAuditLog($"Database backup completed successfully. File: {result.File}");
+                    _context.SaveChanges();
+                    return Json(new { success = true, message = $"Database backed up successfully: {result.File}", timestamp = result.Timestamp });
+                }
+                else
+                {
+                    return Json(new { success = false, message = $"Backup failed: {result.Error}" });
+                }
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = $"Error during backup: {ex.Message}" });
+            }
+        }
     }
 }
