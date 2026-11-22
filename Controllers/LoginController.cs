@@ -161,6 +161,30 @@ namespace PrintTrack.Controllers
         }
 
         [AllowAnonymous]
+        [HttpGet]
+        public async Task<IActionResult> ResendMFACode(int userId)
+        {
+            var pendingAuth = _memoryCache.Get($"mfa-pending:{userId}");
+            if (pendingAuth == null)
+            {
+                return RedirectToAction("Login", "Login");
+            }
+
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            if (user == null)
+            {
+                return RedirectToAction("Login", "Login");
+            }
+
+            await _mfaService.GenerateAndSendMFACodeAsync(user.Id, user.user_email);
+
+            _memoryCache.Set($"mfa-pending:{user.Id}", new { user.Id, user.username, user.user_email },
+                new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10) });
+
+            return RedirectToAction("VerifyMFA", new { userId = user.Id });
+        }
+
+        [AllowAnonymous]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> VerifyMFA(MFAVerificationViewModel model)

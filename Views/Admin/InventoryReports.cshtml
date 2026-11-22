@@ -60,6 +60,12 @@
 
                     <!-- Export Section -->
                     <div class="d-flex justify-content-end gap-2 mb-4">
+                        <a href="@Url.Action("ExportInventoryToPdf", "Inventory", new { status = Context.Request.Query["status"].ToString(), category = Context.Request.Query["category"].ToString() })"
+                           class="btn btn-danger btn-sm"
+                           title="Download as PDF file">
+                            <i class="fa-solid fa-file-pdf me-1"></i>
+                            Export to PDF
+                        </a>
                         <a href="@Url.Action("ExportInventoryToExcel", "Inventory")" 
                            class="btn btn-success btn-sm" 
                            title="Download as Excel file">
@@ -71,12 +77,6 @@
                            title="Download as CSV file">
                             <i class="fa-solid fa-file-csv me-1"></i>
                             Export to CSV
-                        </a>
-                        <a href="@Url.Action("ExportInventoryToPdf", "Inventory", new { status = Context.Request.Query["status"].ToString(), category = Context.Request.Query["category"].ToString() })"
-                           class="btn btn-danger btn-sm"
-                           title="Download as PDF file">
-                            <i class="fa-solid fa-file-pdf me-1"></i>
-                            Export to PDF
                         </a>
                     </div>
 

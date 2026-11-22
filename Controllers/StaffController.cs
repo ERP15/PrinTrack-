@@ -42,14 +42,15 @@ namespace PrintTrack.Controllers
             if (endDate.HasValue)
             {
                 // Add one day to endDate to include the entire day
-                var endDatePlusOne = endDate.Value.AddDays(1).Date;
-                querySales = querySales.Where(s => s.TransactionDate.Date < endDatePlusOne);
+                var endOfDay = endDate.Value.Date.AddDays(1).AddTicks(-1);
+                querySales = querySales.Where(s => s.TransactionDate <= endOfDay);
             }
 
             // Apply payment method filter only if specified
-            if (!string.IsNullOrWhiteSpace(paymentMethod))
+            if (!string.IsNullOrWhiteSpace(paymentMethod) &&
+                !paymentMethod.Trim().Equals("All", StringComparison.OrdinalIgnoreCase))
             {
-                querySales = querySales.Where(s => s.PaymentMethod == paymentMethod);
+                querySales = querySales.Where(s => s.PaymentMethod == paymentMethod.Trim());
             }
 
             var salesList = await querySales.OrderByDescending(s => s.TransactionDate).ToListAsync();
@@ -118,7 +119,8 @@ namespace PrintTrack.Controllers
             }
 
             // Apply Payment Method Filter
-            if (!string.IsNullOrWhiteSpace(paymentMethod))
+            if (!string.IsNullOrWhiteSpace(paymentMethod) &&
+                !paymentMethod.Trim().Equals("All", StringComparison.OrdinalIgnoreCase))
             {
                 paymentMethod = paymentMethod.Trim();
 

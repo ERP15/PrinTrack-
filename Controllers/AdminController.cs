@@ -314,7 +314,7 @@ namespace PrintTrack.Controllers
                 PageSize = Rotativa.AspNetCore.Options.Size.A4,
                 PageOrientation = Rotativa.AspNetCore.Options.Orientation.Landscape,
                 PageMargins = new Rotativa.AspNetCore.Options.Margins(20, 20, 40, 20),
-                CustomSwitches = "--footer-right \"Page [page] of [topage]\" --footer-font-size \"10\" --footer-spacing 5 --footer-line"
+                CustomSwitches = "--footer-center \"Page [page] of [topage]\" --footer-font-size \"10\" --footer-spacing 5 --footer-line"
             };
         }
 

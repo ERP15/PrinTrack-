@@ -46,7 +46,7 @@
 
         <!-- Help Text -->
         <div class="mfa-help">
-            <p>Didn't receive the code? <a href="@Url.Action("ResendMFACode", new { userId = Model.UserId })">Resend</a></p>
+            <p>Didn't receive the code? <a href="@Url.Action("ResendMFACode", "Login", new { userId = Model.UserId })">Resend</a></p>
             <p><a href="@Url.Action("Login", "Login")">Back to login</a></p>
         </div>
     </form>
