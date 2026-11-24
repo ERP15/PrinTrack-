@@ -20,15 +20,16 @@
     <div class="col-md-3">
         <a asp-controller="Inventory" asp-action="InventoryItems" class="stat-card_link">
             <div class="stat-card">
+                <div class="stat-icon"><i class="fa-solid fa-boxes-stacked"></i></div>
                 <div class="stat-number">@data.TotalItems</div>
                 <div class="stat-label">Total Inventory Items</div>
             </div>
         </a>
-        
     </div>
     <div class="col-md-3">
         <a asp-controller="Inventory" asp-action="InventoryItems" class="stat-card_link">
             <div class="stat-card success">
+                <div class="stat-icon"><i class="fa-solid fa-circle-check"></i></div>
                 <div class="stat-number">@data.ActiveItems</div>
                 <div class="stat-label">Active Items</div>
             </div>
@@ -37,6 +38,7 @@
     <div class="col-md-3">
         <a asp-controller="Inventory" asp-action="InventoryItems" class="stat-card_link">
             <div class="stat-card warning">
+                <div class="stat-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
                 <div class="stat-number">@data.LowStockItems</div>
                 <div class="stat-label">Low Stock Items</div>
             </div>
@@ -45,6 +47,7 @@
     <div class="col-md-3">
         <a asp-controller="Inventory" asp-action="InventoryItems" class="stat-card_link">
             <div class="stat-card">
+                <div class="stat-icon"><i class="fa-solid fa-peso-sign"></i></div>
                 <div class="stat-number">₱@data.TotalInventoryValue.ToString("N2")</div>
                 <div class="stat-label">Total Inventory Value</div>
             </div>
@@ -57,6 +60,7 @@
     <div class="col-md-3">
         <a asp-controller="Admin" asp-action="CreditCollections" class="stat-card_link">
             <div class="stat-card">
+                <div class="stat-icon"><i class="fa-solid fa-credit-card"></i></div>
                 <div class="stat-number">₱@data.TotalCreditSales.ToString("N2")</div>
                 <div class="stat-label">Total Credit Sales</div>
             </div>
@@ -65,6 +69,7 @@
     <div class="col-md-3">
         <a asp-controller="Admin" asp-action="CreditCollections" class="stat-card_link">
             <div class="stat-card success">
+                <div class="stat-icon"><i class="fa-solid fa-hand-holding-dollar"></i></div>
                 <div class="stat-number">₱@data.TotalCollectedAmount.ToString("N2")</div>
                 <div class="stat-label">Total Collected</div>
             </div>
@@ -73,6 +78,7 @@
     <div class="col-md-3">
         <a asp-controller="Admin" asp-action="CreditCollections" class="stat-card_link">
             <div class="stat-card warning">
+                <div class="stat-icon"><i class="fa-solid fa-calendar-days"></i></div>
                 <div class="stat-number">@data.UpcomingCollections.Count</div>
                 <div class="stat-label">Upcoming Collections</div>
             </div>
@@ -81,6 +87,7 @@
     <div class="col-md-3">
         <a asp-controller="Admin" asp-action="CreditCollections" class="stat-card_link">
             <div class="stat-card danger">
+                <div class="stat-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
                 <div class="stat-number">@data.OverdueCollections.Count</div>
                 <div class="stat-label">Overdue Collections</div>
             </div>

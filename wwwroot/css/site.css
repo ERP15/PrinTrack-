@@ -2326,3 +2326,16 @@ body.login-layout {
 }
 
 
+
+/* stat-card icon and sub-label (used on Staff Sales Report and similar pages) */
+.stat-card .stat-icon {
+    font-size: 28px;
+    opacity: 0.75;
+    margin-bottom: 10px;
+}
+
+.stat-card .stat-sub {
+    font-size: 13px;
+    opacity: 0.8;
+    margin-top: 4px;
+}

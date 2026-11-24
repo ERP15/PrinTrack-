@@ -68,22 +68,34 @@
     <!-- KPI Cards -->
     @if (ViewBag.TotalSales != null)
     {
-        <div class="kpi-container">
-            <div class="kpi-card">
-                <div class="kpi-label"><i class="fas fa-peso-sign"></i> Total Sales</div>
-                <div class="kpi-value">₱@string.Format("{0:N0}", ViewBag.TotalSales ?? 0)</div>
+        <div class="row mt-4 mb-4">
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fa-solid fa-peso-sign"></i></div>
+                    <div class="stat-number">₱@string.Format("{0:N0}", ViewBag.TotalSales ?? 0)</div>
+                    <div class="stat-label">Total Sales</div>
+                </div>
             </div>
-            <div class="kpi-card">
-                <div class="kpi-label"><i class="fas fa-print"></i> Print Jobs</div>
-                <div class="kpi-value">@(ViewBag.PrintJobs ?? 0)</div>
+            <div class="col-md-3">
+                <div class="stat-card success">
+                    <div class="stat-icon"><i class="fa-solid fa-print"></i></div>
+                    <div class="stat-number">@(ViewBag.PrintJobs ?? 0)</div>
+                    <div class="stat-label">Print Jobs</div>
+                </div>
             </div>
-            <div class="kpi-card">
-                <div class="kpi-label"><i class="fas fa-file"></i> Pages Used</div>
-                <div class="kpi-value">@string.Format("{0:N0}", ViewBag.PagesUsed ?? 0)</div>
+            <div class="col-md-3">
+                <div class="stat-card warning">
+                    <div class="stat-icon"><i class="fa-solid fa-file"></i></div>
+                    <div class="stat-number">@string.Format("{0:N0}", ViewBag.PagesUsed ?? 0)</div>
+                    <div class="stat-label">Pages Used</div>
+                </div>
             </div>
-            <div class="kpi-card">
-                <div class="kpi-label"><i class="fas fa-copy"></i> Photocopies</div>
-                <div class="kpi-value">@(ViewBag.Photocopies ?? 0)</div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fa-solid fa-copy"></i></div>
+                    <div class="stat-number">@(ViewBag.Photocopies ?? 0)</div>
+                    <div class="stat-label">Photocopies</div>
+                </div>
             </div>
         </div>
     }

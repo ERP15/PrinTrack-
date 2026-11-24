@@ -33,117 +33,61 @@
     </div>
 
     <!-- Statistics -->
-    <div class="row mb-4">
+    <div class="row mt-4">
         <div class="col-md-3">
-            <div class="card shadow-sm border-0">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <small class="text-muted">Total Sales</small>
-                            <h3 class="text-success">₱@ViewBag.TotalSales</h3>
-                        </div>
-                        <div class="rounded-circle bg-success bg-opacity-10 p-3">
-                            <i class="fa-solid fa-wallet text-success fa-xl"></i>
-                        </div>
-                    </div>
-                </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fa-solid fa-peso-sign"></i></div>
+                <div class="stat-number">₱@ViewBag.TotalSales</div>
+                <div class="stat-label">Total Sales</div>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card shadow-sm border-0">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <small class="text-muted">Transactions</small>
-                            <h3>@ViewBag.TransactionCount</h3>
-                        </div>
-                        <div class="rounded-circle bg-primary bg-opacity-10 p-3">
-                            <i class="fa-solid fa-receipt text-primary fa-xl"></i>
-                        </div>
-                    </div>
-                </div>
+            <div class="stat-card success">
+                <div class="stat-icon"><i class="fa-solid fa-receipt"></i></div>
+                <div class="stat-number">@ViewBag.TransactionCount</div>
+                <div class="stat-label">Transactions</div>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card shadow-sm border-0">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <small class="text-muted">Average Sale</small>
-                            <h3>₱@ViewBag.AverageSale</h3>
-                        </div>
-                        <div class="rounded-circle bg-warning bg-opacity-10 p-3">
-                            <i class="fa-solid fa-chart-column text-warning fa-xl"></i>
-                        </div>
-                    </div>
-                </div>
+            <div class="stat-card warning">
+                <div class="stat-icon"><i class="fa-solid fa-chart-column"></i></div>
+                <div class="stat-number">₱@ViewBag.AverageSale</div>
+                <div class="stat-label">Average Sale</div>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card shadow-sm border-0">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <small class="text-muted">Today's Sales</small>
-                            <h3>₱@ViewBag.TodaySales</h3>
-                        </div>
-                        <div class="rounded-circle bg-danger bg-opacity-10 p-3">
-                            <i class="fa-solid fa-calendar-day text-danger fa-xl"></i>
-                        </div>
-                    </div>
-                </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fa-solid fa-calendar-day"></i></div>
+                <div class="stat-number">₱@ViewBag.TodaySales</div>
+                <div class="stat-label">Today's Sales</div>
             </div>
         </div>
     </div>
 
-    <!--Payment Method Summary-->
-    <div class="row mb-4">
+    <!-- Payment Method Summary -->
+    <div class="row mt-4">
         <div class="col-md-4">
-            <div class="card shadow-sm border-0 border-top border-info border-3">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <small class="text-muted">Cash Sales</small>
-                            <h3 class="text-info">₱@ViewBag.CashSales</h3>
-                            <small class="text-muted">@ViewBag.CashTransactions</small>
-                        </div>
-                        <div class="rounded-circle bg-info bg-opacity-10 p-3">
-                            <i class="fa-solid fa-money-bill text-info fa-lg"></i>
-                        </div>
-                    </div>
-                </div>
+            <div class="stat-card success">
+                <div class="stat-icon"><i class="fa-solid fa-money-bill-wave"></i></div>
+                <div class="stat-number">₱@ViewBag.CashSales</div>
+                <div class="stat-label">Cash Sales</div>
+                <div class="stat-sub">@ViewBag.CashTransactions</div>
             </div>
         </div>
         <div class="col-md-4">
-            <div class="card shadow-sm border-0 border-top border-primary border-3">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <small class="text-muted">GCash Sales</small>
-                            <h3 class="text-primary">₱@ViewBag.GCashSales</h3>
-                            <small class="text-muted">@ViewBag.GCashTransactions</small>
-                        </div>
-                        <div class="rounded-circle bg-primary bg-opacity-10 p-3">
-                            <i class="fa-solid fa-mobile text-primary fa-lg"></i>
-                        </div>
-                    </div>
-                </div>
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
+                <div class="stat-number">₱@ViewBag.GCashSales</div>
+                <div class="stat-label">GCash Sales</div>
+                <div class="stat-sub">@ViewBag.GCashTransactions</div>
             </div>
         </div>
         <div class="col-md-4">
-            <div class="card shadow-sm border-0 border-top border-warning border-3">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between">
-                        <div>
-                            <small class="text-muted">Credit Sales</small>
-                            <h3 class="text-warning">₱@ViewBag.CreditSales</h3>
-                            <small class="text-muted">@ViewBag.CreditTransactions</small>
-                        </div>
-                        <div class="rounded-circle bg-warning bg-opacity-10 p-3">
-                            <i class="fa-solid fa-credit-card text-warning fa-lg"></i>
-                        </div>
-                    </div>
-                </div>
+            <div class="stat-card warning">
+                <div class="stat-icon"><i class="fa-solid fa-credit-card"></i></div>
+                <div class="stat-number">₱@ViewBag.CreditSales</div>
+                <div class="stat-label">Credit Sales</div>
+                <div class="stat-sub">@ViewBag.CreditTransactions</div>
             </div>
         </div>
     </div>
