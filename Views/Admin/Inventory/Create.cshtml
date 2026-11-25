@@ -3,7 +3,7 @@
 
 <h2>Add Inventory Item</h2>
 
-<form asp-action="Create">
+<form asp-action="Create" method="post">
     <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
     <!-- Item Name: Always visible -->
@@ -105,9 +105,13 @@
     </div>
 
     <!-- Form Actions -->
-    <div class="mt-4">
-        <button type="submit" class="btn btn-success">Save</button>
-        <a asp-action="InventoryItems" class="btn btn-secondary">Cancel</a>
+    <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-success">
+            <i class="fa-solid fa-floppy-disk me-1"></i> Save
+        </button>
+        <a asp-action="InventoryItems" class="btn btn-secondary">
+            <i class="fa-solid fa-xmark me-1"></i> Cancel
+        </a>
     </div>
 </form>
 
@@ -126,16 +130,15 @@
         var layerDiv = document.getElementById('layerDiv');
         var layerSelect = document.getElementById('LayerSelect');
 
-        categorySelect.addEventListener('change', function() {
+        categorySelect.addEventListener('change', function () {
             var selectedText = this.options[this.selectedIndex].text;
 
             // Clear existing options
             layerSelect.innerHTML = '<option value="">-- Select Layer --</option>';
 
-            // Check if this category has layer options
+            // Populate layer options if available
             if (layerOptions[selectedText] && layerOptions[selectedText].length > 0) {
-                // Add layer options
-                layerOptions[selectedText].forEach(function(layer) {
+                layerOptions[selectedText].forEach(function (layer) {
                     var option = document.createElement('option');
                     option.value = layer;
                     option.textContent = layer;
@@ -145,8 +148,23 @@
         });
 
         // Initialize on page load
-        document.addEventListener('DOMContentLoaded', function() {
+        document.addEventListener('DOMContentLoaded', function () {
             categorySelect.dispatchEvent(new Event('change'));
+        });
+
+        // Before submitting, disable all inputs inside hidden containers
+        // so they are excluded from model binding and pass validation
+        document.querySelector('form').addEventListener('submit', function () {
+            document.querySelectorAll('.mb-3[style*="display: none"] input, .mb-3[style*="display: none"] select').forEach(function (el) {
+                el.disabled = true;
+            });
+            // Also handle layerDiv specifically
+            var lDiv = document.getElementById('layerDiv');
+            if (lDiv && lDiv.style.display === 'none') {
+                lDiv.querySelectorAll('input, select').forEach(function (el) {
+                    el.disabled = true;
+                });
+            }
         });
     </script>
 }

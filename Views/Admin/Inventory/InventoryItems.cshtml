@@ -6,6 +6,16 @@
 <div class="container-fluid mt-4">
     <div class="row">
         <div class="col-12">
+
+            @if (TempData["SuccessMessage"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 mb-3" role="alert">
+                    <i class="fa-solid fa-circle-check"></i>
+                    <span>@TempData["SuccessMessage"]</span>
+                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            }
+
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="mb-0">Inventory List</h2>
@@ -46,11 +56,15 @@
                                                 Edit
                                             </a>
 
-                                            <a asp-action="Delete"
-                                               asp-route-id="@item.ItemID"
-                                               class="btn btn-danger">
-                                                Delete
-                                            </a>
+                                            <button type="button"
+                                                    class="btn btn-danger btn-delete-item"
+                                                    data-item-id="@item.ItemID"
+                                                    data-item-name="@item.ItemName"
+                                                    data-item-category="@item.Category"
+                                                    data-item-quantity="@item.Quantity"
+                                                    data-item-price="@item.UnitPrice">
+                                                <i class="fa-solid fa-trash-can me-1"></i> Delete
+                                            </button>
                                         </td>
                                     </tr>
                                 }
@@ -62,3 +76,130 @@
         </div>
     </div>
 </div>
+
+<!-- Delete Item Modal -->
+<div class="modal fade"
+     id="deleteItemModal"
+     tabindex="-1"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="deleteItemModalTitle"
+     data-bs-backdrop="true"
+     data-bs-keyboard="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content text-center"
+             style="border-radius:16px; border-top:4px solid var(--sidebar-bg-start); overflow:hidden;">
+
+            <div class="modal-body py-5 px-4">
+
+                <!-- Icon -->
+                <div class="mb-4" style="font-size:56px; color:var(--sidebar-bg-start);">
+                    <i class="fa-solid fa-trash-can"></i>
+                </div>
+
+                <!-- Title -->
+                <h4 class="fw-bold mb-1"
+                    id="deleteItemModalTitle"
+                    style="color:var(--sidebar-bg-start);">
+                    Delete Item
+                </h4>
+                <p class="text-muted mb-4">This action cannot be undone.</p>
+
+                <!-- Item info box -->
+                <div class="mb-4 p-3 rounded text-start" style="background:var(--primary-light);">
+                    <div class="fw-semibold mb-1" style="color:var(--text-main); font-size:15px;">
+                        <i class="fa-solid fa-box me-2" style="color:var(--primary-color);"></i>
+                        <span id="modalItemName"></span>
+                    </div>
+                    <div class="text-muted" style="font-size:13px;">
+                        <i class="fa-solid fa-tag me-1"></i>
+                        Category: <span id="modalItemCategory"></span>
+                    </div>
+                    <div class="text-muted mt-1" style="font-size:13px;">
+                        <i class="fa-solid fa-cubes me-1"></i>
+                        Qty: <span id="modalItemQuantity"></span>
+                        &nbsp;|&nbsp;
+                        <i class="fa-solid fa-peso-sign me-1"></i>
+                        <span id="modalItemPrice"></span>
+                    </div>
+                </div>
+
+                <!-- Confirmation text -->
+                <p class="mb-4" style="color:var(--text-main);">
+                    Are you sure you want to delete <strong id="modalItemNameInline"></strong>?
+                </p>
+
+                <!-- POST form — action is set dynamically by JS -->
+                <form id="deleteItemForm" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="d-flex gap-3 justify-content-center">
+                        <button type="submit"
+                                id="confirmDeleteItemBtn"
+                                class="btn btn-danger px-4">
+                            <i class="fa-solid fa-trash-can me-1"></i> Delete
+                        </button>
+                        <button type="button"
+                                id="cancelDeleteItemBtn"
+                                class="btn btn-secondary px-4"
+                                data-bs-dismiss="modal">
+                            <i class="fa-solid fa-xmark me-1"></i> Cancel
+                        </button>
+                    </div>
+                </form>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+    (function () {
+        'use strict';
+
+        var modal      = document.getElementById('deleteItemModal');
+        var bsModal    = new bootstrap.Modal(modal);
+        var form       = document.getElementById('deleteItemForm');
+        var confirmBtn = document.getElementById('confirmDeleteItemBtn');
+        var cancelBtn  = document.getElementById('cancelDeleteItemBtn');
+
+        // Open modal and populate fields when a row Delete button is clicked
+        document.querySelectorAll('.btn-delete-item').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var itemId       = this.dataset.itemId;
+                var itemName     = this.dataset.itemName;
+                var itemCategory = this.dataset.itemCategory;
+                var itemQty      = this.dataset.itemQuantity;
+                var itemPrice    = this.dataset.itemPrice;
+
+                // Point the form at the correct delete URL
+                form.action = '/Inventory/DeleteConfirmed/' + itemId;
+
+                // Fill the info box
+                document.getElementById('modalItemName').textContent       = itemName;
+                document.getElementById('modalItemCategory').textContent   = itemCategory || '—';
+                document.getElementById('modalItemQuantity').textContent   = itemQty;
+                document.getElementById('modalItemPrice').textContent      = parseFloat(itemPrice).toLocaleString('en-PH', { minimumFractionDigits: 2 });
+                document.getElementById('modalItemNameInline').textContent = itemName;
+
+                // Reset button in case it was disabled from a previous open
+                confirmBtn.disabled = false;
+                confirmBtn.innerHTML = '<i class="fa-solid fa-trash-can me-1"></i> Delete';
+
+                bsModal.show();
+            });
+        });
+
+        // Disable Delete button after first click to prevent double-submission
+        form.addEventListener('submit', function () {
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Deleting\u2026';
+        });
+
+        // Default focus on Cancel when modal opens (accessibility)
+        modal.addEventListener('shown.bs.modal', function () {
+            cancelBtn.focus();
+        });
+    }());
+    </script>
+}

@@ -120,8 +120,14 @@
         <small class="form-text text-muted">Status is automatically determined based on quantity and reorder level.</small>
     </div>
 
-    <button type="submit" class="btn btn-primary">Update</button>
-    <a asp-action="InventoryItems" class="btn btn-secondary">Cancel</a>
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">
+            <i class="fa-solid fa-floppy-disk me-1"></i> Update
+        </button>
+        <a asp-action="InventoryItems" class="btn btn-secondary">
+            <i class="fa-solid fa-xmark me-1"></i> Cancel
+        </a>
+    </div>
 </form>
 
 @section Scripts {

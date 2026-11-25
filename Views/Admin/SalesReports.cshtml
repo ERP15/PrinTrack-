@@ -178,9 +178,39 @@
                             <td>₱@detail.UnitPrice</td>
                             <td>₱@detail.SubTotal</td>
                             <td>@sale.TransactionDate.ToString("MMM dd, yyyy hh:mm tt")</td>
-                            <td>@sale.PaymentMethod</td>
+                            <td>
+                                @if (sale.PaymentMethod == "Cash")
+                                {
+                                    <span class="badge bg-info">Cash</span>
+                                }
+                                else if (sale.PaymentMethod == "GCash")
+                                {
+                                    <span class="badge bg-primary">GCash</span>
+                                }
+                                else if (sale.PaymentMethod == "Credit")
+                                {
+                                    <span class="badge bg-warning">Credit</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">@sale.PaymentMethod</span>
+                                }
+                            </td>
                             <td>@(sale.ClientName ?? "-")</td>
-							<th>@sale.PaymentStatus</th>
+                            <td>
+                                @if (sale.PaymentStatus == "Paid")
+                                {
+                                    <span class="badge bg-success">Paid</span>
+                                }
+                                else if (sale.PaymentStatus == "Partial")
+                                {
+                                    <span class="badge bg-warning">Partial</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">@(sale.PaymentStatus ?? "Unpaid")</span>
+                                }
+                            </td>
 							<td>@sale.ProcessedByUser?.username</td>
                         </tr>
                     }

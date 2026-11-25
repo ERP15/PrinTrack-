@@ -262,15 +262,19 @@
                                 <td>
                                     @if (transaction.PaymentMethod == "Credit")
                                     {
-                                        <span class="badge dash-badge-primary">Credit</span>
+                                        <span class="badge bg-warning">Credit</span>
                                     }
                                     else if (transaction.PaymentMethod == "Cash")
                                     {
-                                        <span class="badge dash-badge-dark">Cash</span>
+                                        <span class="badge bg-info">Cash</span>
+                                    }
+                                    else if (transaction.PaymentMethod == "GCash")
+                                    {
+                                        <span class="badge bg-primary">GCash</span>
                                     }
                                     else
                                     {
-                                        <span class="badge dash-badge-muted">@transaction.PaymentMethod</span>
+                                        <span class="badge bg-secondary">@transaction.PaymentMethod</span>
                                     }
                                 </td>
                                 <td>@transaction.ProcessedByUsername</td>

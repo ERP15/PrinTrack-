@@ -104,21 +104,22 @@
                                     </td>
 
                                     <td>
-
                                         @if (sale.PaymentMethod == "Cash")
                                         {
-                                            <span class="badge bg-success">
-                                                <i class="fa-solid fa-money-bill"></i>
-                                                Cash
-                                            </span>
+                                            <span class="badge bg-info">Cash</span>
+                                        }
+                                        else if (sale.PaymentMethod == "GCash")
+                                        {
+                                            <span class="badge bg-primary">GCash</span>
+                                        }
+                                        else if (sale.PaymentMethod == "Credit")
+                                        {
+                                            <span class="badge bg-warning">Credit</span>
                                         }
                                         else
                                         {
-                                            <span class="badge bg-primary">
-                                                @sale.PaymentMethod
-                                            </span>
+                                            <span class="badge bg-secondary">@sale.PaymentMethod</span>
                                         }
-
                                     </td>
 
                                     <td>
