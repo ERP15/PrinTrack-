@@ -27,18 +27,51 @@ namespace PrintTrack.Migrations
                         .HasColumnName("LogID");
 
                     b.Property<string>("Action")
-                        .HasColumnType("longtext")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
                         .HasColumnName("Action");
+
+                    b.Property<string>("AfterValues")
+                        .HasColumnType("longtext")
+                        .HasColumnName("AfterValues");
+
+                    b.Property<string>("BeforeValues")
+                        .HasColumnType("longtext")
+                        .HasColumnName("BeforeValues");
 
                     b.Property<DateTime>("DateTime")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("DateTime");
 
+                    b.Property<string>("EntityId")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasColumnName("EntityId");
+
+                    b.Property<string>("EntityType")
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)")
+                        .HasColumnName("EntityType");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("Reason");
+
                     b.Property<int?>("UserId")
                         .HasColumnType("int")
                         .HasColumnName("Id");
 
+                    b.Property<string>("Username")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("Username");
+
                     b.HasKey("LogId");
+
+                    b.HasIndex("DateTime");
+
+                    b.HasIndex("EntityType");
 
                     b.HasIndex("UserId");
 
@@ -58,6 +91,105 @@ namespace PrintTrack.Migrations
                     b.HasKey("CategoryID");
 
                     b.ToTable("Categories");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.CreditAdjustment", b =>
+                {
+                    b.Property<int>("CreditAdjustmentID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("AdjustmentAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("AdjustmentType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<int>("ApprovedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ClientName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal>("NewBalance")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("PreviousBalance")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("SaleID")
+                        .HasColumnType("int");
+
+                    b.HasKey("CreditAdjustmentID");
+
+                    b.HasIndex("ApprovedByUserId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("SaleID");
+
+                    b.ToTable("CreditAdjustments");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.CreditPayment", b =>
+                {
+                    b.Property<int>("CreditPaymentID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("ClientName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime>("PaymentDate")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<decimal>("PreviousBalance")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("RecordedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("RemainingBalance")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("SaleID")
+                        .HasColumnType("int");
+
+                    b.HasKey("CreditPaymentID");
+
+                    b.HasIndex("PaymentDate");
+
+                    b.HasIndex("RecordedByUserId");
+
+                    b.HasIndex("SaleID");
+
+                    b.ToTable("CreditPayments");
                 });
 
             modelBuilder.Entity("PrintTrack.Models.Inventory", b =>
@@ -91,6 +223,7 @@ namespace PrintTrack.Migrations
                         .HasColumnType("longtext");
 
                     b.Property<int>("Quantity")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.Property<int>("ReorderLevel")
@@ -110,9 +243,16 @@ namespace PrintTrack.Migrations
                     b.Property<decimal>("UnitPrice")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("VariantKey")
+                        .HasMaxLength(150)
+                        .HasColumnType("varchar(150)");
+
                     b.HasKey("ItemID");
 
                     b.HasIndex("CategoryID");
+
+                    b.HasIndex("VariantKey")
+                        .IsUnique();
 
                     b.ToTable("Inventory");
                 });
@@ -193,10 +333,104 @@ namespace PrintTrack.Migrations
                     b.ToTable("MFAVerificationAttempts");
                 });
 
+            modelBuilder.Entity("PrintTrack.Models.SaleCancellationRequest", b =>
+                {
+                    b.Property<int>("SaleCancellationRequestID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("RequestedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReviewNotes")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("ReviewedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SaleID")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("SaleCancellationRequestID");
+
+                    b.HasIndex("RequestedAt");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("ReviewedByUserId");
+
+                    b.HasIndex("SaleID");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("SaleCancellationRequests");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.SaleReversal", b =>
+                {
+                    b.Property<int>("SaleReversalID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("ApprovedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OriginalSaleID")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<decimal>("ReversedAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("ReversedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("SaleReversalID");
+
+                    b.HasIndex("ApprovedByUserId");
+
+                    b.HasIndex("OriginalSaleID")
+                        .IsUnique();
+
+                    b.ToTable("SaleReversals");
+                });
+
             modelBuilder.Entity("PrintTrack.Models.Sales", b =>
                 {
                     b.Property<int>("SaleID")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("ApprovedByUserId")
                         .HasColumnType("int");
 
                     b.Property<string>("ClientName")
@@ -204,6 +438,10 @@ namespace PrintTrack.Migrations
 
                     b.Property<DateTime?>("DueDate")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<string>("PaymentMethod")
                         .IsRequired()
@@ -226,7 +464,14 @@ namespace PrintTrack.Migrations
 
                     b.HasKey("SaleID");
 
+                    b.HasIndex("ApprovalStatus");
+
+                    b.HasIndex("ApprovedByUserId");
+
                     b.HasIndex("ProcessedBy");
+
+                    b.HasIndex("IdempotencyKey", "ProcessedBy")
+                        .IsUnique();
 
                     b.ToTable("Sales");
                 });
@@ -269,11 +514,141 @@ namespace PrintTrack.Migrations
                     b.ToTable("SalesDetails");
                 });
 
+            modelBuilder.Entity("PrintTrack.Models.ServicePrice", b =>
+                {
+                    b.Property<int>("ServicePriceID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("OptionKey")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("ServiceType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("ServicePriceID");
+
+                    b.HasIndex("ServiceType", "OptionKey")
+                        .IsUnique();
+
+                    b.ToTable("ServicePrices");
+
+                    b.HasData(
+                        new
+                        {
+                            ServicePriceID = 1,
+                            IsActive = true,
+                            OptionKey = "Black & White",
+                            ServiceType = "Printing",
+                            UnitPrice = 1.50m
+                        },
+                        new
+                        {
+                            ServicePriceID = 2,
+                            IsActive = true,
+                            OptionKey = "Colored",
+                            ServiceType = "Printing",
+                            UnitPrice = 2.50m
+                        },
+                        new
+                        {
+                            ServicePriceID = 3,
+                            IsActive = true,
+                            OptionKey = "Black & White",
+                            ServiceType = "Photocopy",
+                            UnitPrice = 0.50m
+                        },
+                        new
+                        {
+                            ServicePriceID = 4,
+                            IsActive = true,
+                            OptionKey = "Colored",
+                            ServiceType = "Photocopy",
+                            UnitPrice = 2.00m
+                        },
+                        new
+                        {
+                            ServicePriceID = 5,
+                            IsActive = true,
+                            OptionKey = "Default",
+                            ServiceType = "Lamination",
+                            UnitPrice = 5.00m
+                        });
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.StockMovement", b =>
+                {
+                    b.Property<int>("StockMovementID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<string>("ChangeType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("ItemID")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ItemName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<int>("NewQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PreviousQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("QuantityChange")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int?>("SaleID")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("StockMovementID");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("ItemID");
+
+                    b.HasIndex("SaleID");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("StockMovements");
+                });
+
             modelBuilder.Entity("PrintTrack.Models.User", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<bool>("IsMFARequired")
                         .HasColumnType("tinyint(1)");
@@ -314,9 +689,47 @@ namespace PrintTrack.Migrations
                     b.HasOne("PrintTrack.Models.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade);
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.CreditAdjustment", b =>
+                {
+                    b.HasOne("PrintTrack.Models.User", "ApprovedByUser")
+                        .WithMany()
+                        .HasForeignKey("ApprovedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PrintTrack.Models.Sales", "Sale")
+                        .WithMany("CreditAdjustments")
+                        .HasForeignKey("SaleID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ApprovedByUser");
+
+                    b.Navigation("Sale");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.CreditPayment", b =>
+                {
+                    b.HasOne("PrintTrack.Models.User", "RecordedByUser")
+                        .WithMany()
+                        .HasForeignKey("RecordedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PrintTrack.Models.Sales", "Sale")
+                        .WithMany("CreditPayments")
+                        .HasForeignKey("SaleID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RecordedByUser");
+
+                    b.Navigation("Sale");
                 });
 
             modelBuilder.Entity("PrintTrack.Models.Inventory", b =>
@@ -352,13 +765,65 @@ namespace PrintTrack.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("PrintTrack.Models.SaleCancellationRequest", b =>
+                {
+                    b.HasOne("PrintTrack.Models.User", "RequestedByUser")
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PrintTrack.Models.User", "ReviewedByUser")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("PrintTrack.Models.Sales", "Sale")
+                        .WithMany("CancellationRequests")
+                        .HasForeignKey("SaleID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("RequestedByUser");
+
+                    b.Navigation("ReviewedByUser");
+
+                    b.Navigation("Sale");
+                });
+
+            modelBuilder.Entity("PrintTrack.Models.SaleReversal", b =>
+                {
+                    b.HasOne("PrintTrack.Models.User", "ApprovedByUser")
+                        .WithMany()
+                        .HasForeignKey("ApprovedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PrintTrack.Models.Sales", "OriginalSale")
+                        .WithOne("Reversal")
+                        .HasForeignKey("PrintTrack.Models.SaleReversal", "OriginalSaleID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ApprovedByUser");
+
+                    b.Navigation("OriginalSale");
+                });
+
             modelBuilder.Entity("PrintTrack.Models.Sales", b =>
                 {
+                    b.HasOne("PrintTrack.Models.User", "ApprovedByUser")
+                        .WithMany()
+                        .HasForeignKey("ApprovedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("PrintTrack.Models.User", "ProcessedByUser")
                         .WithMany()
                         .HasForeignKey("ProcessedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("ApprovedByUser");
 
                     b.Navigation("ProcessedByUser");
                 });
@@ -381,8 +846,40 @@ namespace PrintTrack.Migrations
                     b.Navigation("Sale");
                 });
 
+            modelBuilder.Entity("PrintTrack.Models.StockMovement", b =>
+                {
+                    b.HasOne("PrintTrack.Models.Inventory", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemID")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("PrintTrack.Models.Sales", "Sale")
+                        .WithMany()
+                        .HasForeignKey("SaleID")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("PrintTrack.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Sale");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("PrintTrack.Models.Sales", b =>
                 {
+                    b.Navigation("CancellationRequests");
+
+                    b.Navigation("CreditAdjustments");
+
+                    b.Navigation("CreditPayments");
+
+                    b.Navigation("Reversal");
+
                     b.Navigation("SalesDetails");
                 });
 

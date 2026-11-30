@@ -1,4 +1,4 @@
-﻿using System.Threading.RateLimiting;
+using System.Threading.RateLimiting;
 using System.Diagnostics;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -51,10 +51,11 @@ builder.Services.AddDbContext<ApplicationDBContext>(options =>
 builder.Services.AddScoped<IEmailServices, EmailServices>();
 builder.Services.AddScoped<IMFAService, MFAServices>();
 builder.Services.AddScoped<IDatabaseBackupService, DatabaseBackupService>();
-builder.Services.AddHttpClient<DatabaseBackupService>();
+builder.Services.AddHttpClient<AzureBlobBackupClient>();
+builder.Services.AddHostedService<ScheduledBackupService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<SessionActivityService>();
-builder.Services.AddHttpClient<IPythonApiClient, PythonApiClient>();
+builder.Services.AddHttpClient<IPythonApiClient, PythonApiClient>(c => c.Timeout = TimeSpan.FromMinutes(5));
 
 // Authentication (cookie)
 builder.Services
@@ -200,10 +201,13 @@ if (!app.Environment.IsDevelopment())
     });
 
     app.UseStatusCodePagesWithReExecute("/Home/Error", "?statusCode={0}");
+    // HSTS header: tells browsers to use HTTPS for 365 days (production only)
     app.UseHsts();
 }
 
-// Serve static files
+// HTTPS redirection: applied in all environments so the Secure cookie flag works
+// correctly. In development, use the "https" launch profile (https://localhost:7248)
+// so the redirect target is reachable and SecurePolicy.Always cookies are sent.
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
@@ -247,6 +251,32 @@ app.Use(async (context, next) =>
 
             context.Response.Redirect("/Login/Login?expired=true");
             return;
+        }
+
+        // Check that the account is still active in the database.
+        // This terminates the session of a user who was deactivated after they logged in.
+        if (int.TryParse(context.User.FindFirst("UserId")?.Value, out var currentUserId))
+        {
+            var dbContext = context.RequestServices.GetRequiredService<PrintTrack.Data.ApplicationDBContext>();
+            var isActiveInDb = await dbContext.Users
+                .AsNoTracking()
+                .AnyAsync(u => u.Id == currentUserId && u.IsActive);
+
+            if (!isActiveInDb)
+            {
+                sessionActivity.Remove(sessionId);
+                await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+
+                var acceptHeader = context.Request.Headers["Accept"].FirstOrDefault();
+                if (acceptHeader?.Contains("application/json", StringComparison.OrdinalIgnoreCase) ?? false)
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return;
+                }
+
+                context.Response.Redirect("/Login/Login");
+                return;
+            }
         }
 
         sessionActivity.Touch(sessionId!);
@@ -312,19 +342,36 @@ static string GetPythonExecutable()
         return pythonPath;
     }
 
-    // Try common installation paths
+    // Prefer the venv Python bundled with the PythonAPI — it has all required packages installed
+    var scriptDir = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "PythonAPI");
+    string[] venvCandidates = new[]
+    {
+        Path.GetFullPath(Path.Combine(scriptDir, "venv", "Scripts", "python.exe")),  // Windows venv
+        Path.GetFullPath(Path.Combine(scriptDir, "venv", "bin", "python")),          // Linux/macOS venv
+        Path.GetFullPath(Path.Combine(scriptDir, "venv", "bin", "python3")),
+    };
+
+    foreach (var venvPath in venvCandidates)
+    {
+        if (File.Exists(venvPath))
+        {
+            Console.WriteLine($"Using venv Python: {venvPath}");
+            return venvPath;
+        }
+    }
+
+    // Fallback: try common system installation paths
     string[] commonPaths = new[]
     {
-        "python",  // System PATH
-        "python3",  // System PATH
-        Environment.ExpandEnvironmentVariables(@"%APPDATA%\Python\Python312\python.exe"),
+        Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Programs\Python\Python312\python.exe"),
+        Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Programs\Python\Python313\python.exe"),
         Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\Python312\python.exe"),
         Environment.ExpandEnvironmentVariables(@"%ProgramFiles(x86)%\Python312\python.exe"),
-        Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Programs\Python\Python312\python.exe"),
-        Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Programs\Python\Python313\python.exe"), // Python 3.13
         Environment.ExpandEnvironmentVariables(@"%ProgramFiles(x86)%\Python313\python.exe"),
+        Environment.ExpandEnvironmentVariables(@"%APPDATA%\Python\Python312\python.exe"),
         Environment.ExpandEnvironmentVariables(@"%APPDATA%\Python\Python313\python.exe"),
-
+        "python",
+        "python3",
     };
 
     foreach (var path in commonPaths)

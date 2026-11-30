@@ -1,7 +1,10 @@
-﻿@model PrintTrack.Models.Sales
+@model PrintTrack.Models.Sales
 
 @{
     ViewData["Title"] = "Transaction Details";
+    var latestCancellationRequest = Model.CancellationRequests?
+        .OrderByDescending(r => r.RequestedAt)
+        .FirstOrDefault();
 }
 
 <div class="container-fluid">
@@ -106,7 +109,7 @@
                                     else if (item.Item != null)
                                     {
                                         <!-- Retail item -->
-                                        @item.Item.ItemName
+                                        @PrintTrack.Services.PaperVariantCatalog.FormatDisplayName(item.Item)
                                     }
                                     else
                                     {
@@ -149,5 +152,157 @@
         </div>
 
     </div>
+
+    @if (Model.Reversal != null)
+    {
+        <div class="alert alert-dark mt-4" role="alert">
+            <h6 class="fw-bold mb-1">
+                <i class="fa-solid fa-ban me-1"></i>
+                Voided Transaction (Reversal #@Model.Reversal.SaleReversalID)
+            </h6>
+            <div>
+                Reversed ₱@Model.Reversal.ReversedAmount.ToString("N2") on @Model.Reversal.ReversedAt.ToString("MMM dd, yyyy hh:mm tt")
+                by @(Model.Reversal.ApprovedByUser?.username ?? "Admin").
+            </div>
+            @if (latestCancellationRequest != null && latestCancellationRequest.Status == "Approved")
+            {
+                <div class="small mt-1">
+                    <strong>Requested By:</strong> @(latestCancellationRequest.RequestedByUser?.username ?? "Staff")
+                    on @latestCancellationRequest.RequestedAt.ToString("MMM dd, yyyy hh:mm tt")
+                </div>
+            }
+            <div class="small mt-1"><strong>Reason:</strong> @Model.Reversal.Reason</div>
+        </div>
+    }
+    else if (string.Equals(Model.ApprovalStatus, "Approved", StringComparison.OrdinalIgnoreCase))
+    {
+        <div class="alert alert-success mt-4" role="alert">
+            <h6 class="fw-bold mb-1">
+                <i class="fa-solid fa-circle-check me-1"></i>
+                Approved by Admin
+            </h6>
+            <div>
+                Approved by @(Model.ApprovedByUser?.username ?? "Admin")
+                @if (Model.ApprovedAt.HasValue)
+                {
+                    <span> on @Model.ApprovedAt.Value.ToString("MMM dd, yyyy hh:mm tt")</span>
+                }
+            </div>
+        </div>
+    }
+    else if (latestCancellationRequest != null && latestCancellationRequest.Status == "Pending")
+    {
+        <div class="alert alert-warning mt-4" role="alert">
+            <h6 class="fw-bold mb-1">
+                <i class="fa-solid fa-clock me-1"></i>
+                Cancellation Request Pending Admin Approval
+            </h6>
+            <div>
+                Requested by @(latestCancellationRequest.RequestedByUser?.username ?? "Staff")
+                on @latestCancellationRequest.RequestedAt.ToString("MMM dd, yyyy hh:mm tt").
+            </div>
+            <div class="small mt-1"><strong>Reason:</strong> @latestCancellationRequest.Reason</div>
+        </div>
+    }
+    else if (latestCancellationRequest != null && latestCancellationRequest.Status == "Rejected")
+    {
+        <div class="alert alert-secondary mt-4" role="alert">
+            <h6 class="fw-bold mb-1">
+                <i class="fa-solid fa-circle-xmark me-1"></i>
+                Cancellation Request Rejected
+            </h6>
+            <div>
+                Requested by @(latestCancellationRequest.RequestedByUser?.username ?? "Staff")
+                on @latestCancellationRequest.RequestedAt.ToString("MMM dd, yyyy hh:mm tt");
+                reviewed by @(latestCancellationRequest.ReviewedByUser?.username ?? "Admin")
+                @if (latestCancellationRequest.ReviewedAt.HasValue)
+                {
+                    <span> on @latestCancellationRequest.ReviewedAt.Value.ToString("MMM dd, yyyy hh:mm tt")</span>
+                }
+            </div>
+            <div class="small mt-1"><strong>Cancellation Reason:</strong> @latestCancellationRequest.Reason</div>
+            @if (!string.IsNullOrWhiteSpace(latestCancellationRequest.ReviewNotes))
+            {
+                <div class="small mt-1"><strong>Admin Notes:</strong> @latestCancellationRequest.ReviewNotes</div>
+            }
+        </div>
+    }
+
+    @if (Model.PaymentMethod == "Credit" && ((Model.CreditPayments?.Count ?? 0) > 0 || (Model.CreditAdjustments?.Count ?? 0) > 0))
+    {
+        <div class="card shadow border-0 mt-4">
+            <div class="card-header bg-white">
+                <h5 class="mb-0">
+                    <i class="fa-solid fa-receipt"></i>
+                    Credit Payment &amp; Adjustment History
+                </h5>
+            </div>
+            <div class="card-body">
+                @if (Model.CreditPayments != null && Model.CreditPayments.Count > 0)
+                {
+                    <h6 class="fw-bold">Recorded Payments</h6>
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm table-bordered">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Amount</th>
+                                    <th>Method</th>
+                                    <th>Balance</th>
+                                    <th>Recorded By</th>
+                                    <th>Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var payment in Model.CreditPayments.OrderByDescending(p => p.PaymentDate))
+                                {
+                                    <tr>
+                                        <td>@payment.PaymentDate.ToString("MMM dd, yyyy hh:mm tt")</td>
+                                        <td class="text-success fw-semibold">₱@payment.Amount.ToString("N2")</td>
+                                        <td>@payment.PaymentMethod</td>
+                                        <td>₱@payment.PreviousBalance.ToString("N2") &rarr; ₱@payment.RemainingBalance.ToString("N2")</td>
+                                        <td>@(payment.RecordedByUser?.username ?? "Unknown")</td>
+                                        <td>@(payment.Notes ?? "-")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+
+                @if (Model.CreditAdjustments != null && Model.CreditAdjustments.Count > 0)
+                {
+                    <h6 class="fw-bold">Approved Adjustments &amp; Write-Offs</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Type</th>
+                                    <th>Delta</th>
+                                    <th>Balance</th>
+                                    <th>Approved By</th>
+                                    <th>Reason</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var adj in Model.CreditAdjustments.OrderByDescending(a => a.CreatedAt))
+                                {
+                                    <tr>
+                                        <td>@adj.CreatedAt.ToString("MMM dd, yyyy hh:mm tt")</td>
+                                        <td>@adj.AdjustmentType</td>
+                                        <td>@(adj.AdjustmentAmount >= 0 ? "+" : "")₱@adj.AdjustmentAmount.ToString("N2")</td>
+                                        <td>₱@adj.PreviousBalance.ToString("N2") &rarr; ₱@adj.NewBalance.ToString("N2")</td>
+                                        <td>@(adj.ApprovedByUser?.username ?? "Admin")</td>
+                                        <td>@adj.Reason</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    }
 
 </div>

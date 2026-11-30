@@ -44,8 +44,8 @@
                         <th>Item Name</th>
                         <th>Category</th>
                         <th>Size</th>
-                        <th>Color</th>
                         <th>Layer</th>
+                        <th>Color</th>
                         <th class="center">Quantity</th>
                         <th class="center">Unit</th>
                         <th class="number">Unit Price</th>
@@ -60,10 +60,10 @@
                         <tr>
                             <td>@item.ItemID</td>
                             <td>@item.ItemName</td>
-                            <td>@item.Category</td>
+                            <td>@(item.CategoryNavigation?.CategoryName ?? item.Category)</td>
                             <td>@(item.Size ?? "N/A")</td>
-                            <td>@(item.Color ?? "N/A")</td>
                             <td>@(item.Layer ?? "N/A")</td>
+                            <td>@(item.Color ?? "N/A")</td>
                             <td class="center">@item.Quantity</td>
                             <td class="center">@item.Unit</td>
                             <td class="number">₱@item.UnitPrice.ToString("N2")</td>

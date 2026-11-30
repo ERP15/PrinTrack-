@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -21,6 +21,9 @@ namespace PrintTrack.Models
 
         public string? Layer { get; set; }
 
+        [StringLength(150)]
+        public string? VariantKey { get; set; }
+
         [StringLength(50)]
         public string? Category { get; set; }
 
@@ -28,6 +31,7 @@ namespace PrintTrack.Models
 
         [Required(ErrorMessage = "Quantity is required.")]
         [Range(0, 999999, ErrorMessage = "Quantity must be between 0 and 999,999.")]
+        [ConcurrencyCheck]
         public int Quantity { get; set; }
 
         [StringLength(50, ErrorMessage = "Unit cannot exceed 50 characters.")]

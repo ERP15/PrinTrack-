@@ -1,177 +1,327 @@
-﻿// Inventory Form Dynamic Fields Module
+// Inventory Form Dynamic Paper Variant Hierarchy Module
+// Hierarchy: Category -> Size -> Layer -> Color (showing only relevant fields per paper type)
 const InventoryFormModule = (function () {
     'use strict';
 
-    // Category constants - map category names to their display modes
-    const CATEGORY_CONFIGS = {
-        'Receipt Paper': {
-            visibleFields: ['ItemName', 'Quantity', 'Unit', 'UnitPrice', 'ReorderLevel'],
-            hiddenFields: ['Color', 'Layer', 'Size']
-        },
+    const FALLBACK_CATALOG = {
         'Bond Paper': {
-            visibleFields: ['ItemName', 'Color', 'Size', 'Quantity', 'Unit', 'UnitPrice', 'ReorderLevel'],
-            hiddenFields: ['Layer']
+            categoryName: 'Bond Paper',
+            sizes: ['Short', 'Long'],
+            layers: [],
+            colors: ['White', 'Yellow', 'Blue', 'Green', 'Pink'],
+            layerColors: {},
+            requiresSize: true,
+            requiresLayer: false,
+            requiresColor: true
         },
         'Carbonless Paper': {
-            visibleFields: ['ItemName', 'Color', 'Quantity', 'Size', 'Layer', 'Unit', 'UnitPrice', 'ReorderLevel'],
-            hiddenFields: []
+            categoryName: 'Carbonless Paper',
+            sizes: ['Short', 'Long'],
+            layers: ['Top', 'Middle', 'Bottom'],
+            colors: [],
+            layerColors: {
+                'Top': ['White'],
+                'Middle': ['Yellow', 'Blue', 'Green', 'Pink'],
+                'Bottom': ['Yellow', 'Blue', 'Green', 'Pink']
+            },
+            requiresSize: true,
+            requiresLayer: true,
+            requiresColor: true
         },
-
-        'Copy Paper': {
-            visibleFields: ['ItemName', 'Color', 'Quantity', 'Size', 'Unit', 'UnitPrice', 'ReorderLevel'],
-            hiddenFields: ['Layer']
+        'Copy Paper \u2013 70 GSM': {
+            categoryName: 'Copy Paper \u2013 70 GSM',
+            sizes: ['Short', 'A4', 'Long'],
+            layers: [],
+            colors: [],
+            layerColors: {},
+            requiresSize: true,
+            requiresLayer: false,
+            requiresColor: false
         },
         'Newsprint': {
-            visibleFields: ['ItemName', 'Color', 'Quantity', 'Size', 'Unit', 'UnitPrice', 'ReorderLevel'],
-            hiddenFields: ['Layer']
-        },
-
-        'default': {
-            visibleFields: ['ItemName', 'Color', 'Size', 'Quantity', 'Unit', 'UnitPrice', 'ReorderLevel'],
-            hiddenFields: ['Layer']
+            categoryName: 'Newsprint',
+            sizes: ['Short', 'Long'],
+            layers: [],
+            colors: [],
+            layerColors: {},
+            requiresSize: true,
+            requiresLayer: false,
+            requiresColor: false
         }
     };
 
-    // Field ID mappings
-    const fieldSelectors = {
-        'ItemName': '#ItemName',
-        'Color': '[data-field="Color"]',
-        'Layer': '#layerDiv',
-        'Size': '[data-field="Size"]',
-        'Quantity': '[data-field="Quantity"]',
-        'Unit': '[data-field="Unit"]',
-        'UnitPrice': '[data-field="UnitPrice"]',
-        'ReorderLevel': '[data-field="ReorderLevel"]'
-    };
+    let catalog = FALLBACK_CATALOG;
+    let formElement = null;
+    let categorySelect = null;
+    let fixedCategoryInput = null;
+    let sizeContainer = null;
+    let sizeSelect = null;
+    let layerContainer = null;
+    let layerSelect = null;
+    let colorContainer = null;
+    let colorSelect = null;
+    let itemNameInput = null;
+    let isAutoNameEnabled = false;
+    let userEditedItemName = false;
+    let initialValuesApplied = false;
 
-    /**
-     * Initialize the inventory form module
-     */
-    function init() {
-        setupEventHandlers();
-        // Set initial visibility based on selected category
-        const categorySelect = document.getElementById('CategoryID');
-        if (categorySelect && categorySelect.value) {
-            updateFormFields(categorySelect.value);
+    function normalizeCategoryName(name) {
+        const trimmed = (name || '').trim();
+        if (!trimmed) return '';
+        const lower = trimmed.toLowerCase();
+        if (lower === 'copy paper' || lower === 'copy paper - 70 gsm' || lower === 'copy paper \u2013 70 gsm') {
+            return 'Copy Paper \u2013 70 GSM';
+        }
+        return trimmed;
+    }
+
+    function getCatalogRule(categoryName) {
+        const normalized = normalizeCategoryName(categoryName);
+        if (!normalized) return null;
+        return catalog[normalized] || catalog[categoryName] || null;
+    }
+
+    function getSelectedCategoryName() {
+        if (categorySelect && categorySelect.tagName === 'SELECT') {
+            if (!categorySelect.value) return '';
+            const option = categorySelect.options[categorySelect.selectedIndex];
+            return option ? option.text.trim() : '';
+        }
+
+        if (fixedCategoryInput) {
+            return (fixedCategoryInput.dataset.categoryName || fixedCategoryInput.value || '').trim();
+        }
+
+        return '';
+    }
+
+    function setContainerVisible(container, selectEl, visible, required) {
+        if (!container) return;
+        container.style.display = visible ? 'block' : 'none';
+        if (selectEl) {
+            selectEl.disabled = !visible;
+            selectEl.required = Boolean(visible && required);
+            if (!visible) {
+                selectEl.value = '';
+            }
         }
     }
 
-    /**
-     * Setup event handlers
-     */
-    function setupEventHandlers() {
-        const categorySelect = document.getElementById('CategoryID');
-        if (categorySelect) {
-            categorySelect.addEventListener('change', function () {
-                updateFormFields(this.value);
+    function populateSelect(selectEl, placeholder, options, selectedValue) {
+        if (!selectEl) return;
+        selectEl.innerHTML = '';
+
+        const defaultOpt = document.createElement('option');
+        defaultOpt.value = '';
+        defaultOpt.textContent = placeholder;
+        selectEl.appendChild(defaultOpt);
+
+        (options || []).forEach(function (val) {
+            const opt = document.createElement('option');
+            opt.value = val;
+            opt.textContent = val;
+            if (selectedValue && selectedValue.toLowerCase() === String(val).toLowerCase()) {
+                opt.selected = true;
+            }
+            selectEl.appendChild(opt);
+        });
+    }
+
+    function getAllowedColors(rule, selectedLayer) {
+        if (!rule) return [];
+        if (rule.layerColors && Object.keys(rule.layerColors).length > 0) {
+            if (!selectedLayer) return [];
+            const key = Object.keys(rule.layerColors).find(
+                k => k.toLowerCase() === selectedLayer.toLowerCase()
+            );
+            return key ? rule.layerColors[key] : [];
+        }
+        return rule.colors || [];
+    }
+
+    function updateSuggestedItemName() {
+        if (!isAutoNameEnabled || userEditedItemName || !itemNameInput) {
+            return;
+        }
+
+        const categoryName = normalizeCategoryName(getSelectedCategoryName());
+        if (!categoryName) {
+            return;
+        }
+
+        const parts = [categoryName];
+        if (sizeSelect && !sizeSelect.disabled && sizeSelect.value) {
+            parts.push(sizeSelect.value);
+        }
+        if (layerSelect && !layerSelect.disabled && layerSelect.value) {
+            parts.push(layerSelect.value);
+        }
+        if (colorSelect && !colorSelect.disabled && colorSelect.value) {
+            parts.push(colorSelect.value);
+        }
+
+        itemNameInput.value = parts.join(' - ');
+    }
+
+    function updateColorOptions(rule, preferredColor) {
+        if (!rule || !rule.requiresColor) {
+            setContainerVisible(colorContainer, colorSelect, false, false);
+            return;
+        }
+
+        if (rule.requiresLayer) {
+            const selectedLayer = layerSelect ? layerSelect.value : '';
+            const allowedColors = getAllowedColors(rule, selectedLayer);
+
+            if (!selectedLayer) {
+                populateSelect(colorSelect, '-- Select Layer First --', [], '');
+                setContainerVisible(colorContainer, colorSelect, true, true);
+                if (colorSelect) {
+                    colorSelect.disabled = true;
+                }
+                return;
+            }
+
+            let targetColor = preferredColor || (colorSelect ? colorSelect.value : '');
+            if (allowedColors.length === 1 && !targetColor) {
+                targetColor = allowedColors[0];
+            }
+            populateSelect(colorSelect, '-- Select Color --', allowedColors, targetColor);
+            setContainerVisible(colorContainer, colorSelect, true, true);
+            if (allowedColors.length === 1 && colorSelect) {
+                colorSelect.value = allowedColors[0];
+            }
+        } else {
+            const targetColor = preferredColor || (colorSelect ? colorSelect.value : '');
+            populateSelect(colorSelect, '-- Select Color --', rule.colors || [], targetColor);
+            setContainerVisible(colorContainer, colorSelect, true, true);
+        }
+    }
+
+    function updateFieldsForCategory(useInitialValues) {
+        const categoryName = getSelectedCategoryName();
+        const rule = getCatalogRule(categoryName);
+
+        const preferredSize = useInitialValues && sizeSelect ? (sizeSelect.dataset.initialValue || sizeSelect.value) : (sizeSelect ? sizeSelect.value : '');
+        const preferredLayer = useInitialValues && layerSelect ? (layerSelect.dataset.initialValue || layerSelect.value) : (layerSelect ? layerSelect.value : '');
+        const preferredColor = useInitialValues && colorSelect ? (colorSelect.dataset.initialValue || colorSelect.value) : (colorSelect ? colorSelect.value : '');
+
+        if (!categoryName) {
+            setContainerVisible(sizeContainer, sizeSelect, false, false);
+            setContainerVisible(layerContainer, layerSelect, false, false);
+            setContainerVisible(colorContainer, colorSelect, false, false);
+            return;
+        }
+
+        if (!rule) {
+            // Non-paper/custom category fallback
+            setContainerVisible(sizeContainer, sizeSelect, false, false);
+            setContainerVisible(layerContainer, layerSelect, false, false);
+            setContainerVisible(colorContainer, colorSelect, false, false);
+            return;
+        }
+
+        // 1. Size
+        if (rule.requiresSize) {
+            populateSelect(sizeSelect, '-- Select Size --', rule.sizes, preferredSize);
+            setContainerVisible(sizeContainer, sizeSelect, true, true);
+        } else {
+            setContainerVisible(sizeContainer, sizeSelect, false, false);
+        }
+
+        // 2. Layer (Carbonless Paper only)
+        if (rule.requiresLayer) {
+            populateSelect(layerSelect, '-- Select Layer --', rule.layers, preferredLayer);
+            setContainerVisible(layerContainer, layerSelect, true, true);
+        } else {
+            setContainerVisible(layerContainer, layerSelect, false, false);
+        }
+
+        // 3. Color (Bond Paper directly; Carbonless Paper filtered by Layer)
+        updateColorOptions(rule, preferredColor);
+        updateSuggestedItemName();
+    }
+
+    function init() {
+        if (window.paperVariantCatalog && typeof window.paperVariantCatalog === 'object') {
+            catalog = Object.assign({}, FALLBACK_CATALOG, window.paperVariantCatalog);
+        }
+
+        formElement = document.getElementById('inventoryForm') || document.querySelector('form');
+        categorySelect = document.getElementById('CategoryID');
+        fixedCategoryInput = document.getElementById('FixedCategoryName');
+        sizeContainer = document.querySelector('[data-field="Size"]');
+        sizeSelect = document.getElementById('Size');
+        layerContainer = document.getElementById('layerDiv');
+        layerSelect = document.getElementById('LayerSelect');
+        colorContainer = document.querySelector('[data-field="Color"]');
+        colorSelect = document.getElementById('Color');
+        itemNameInput = document.getElementById('ItemName');
+
+        isAutoNameEnabled = Boolean(formElement && formElement.dataset.autoName === 'true');
+        if (itemNameInput) {
+            if (itemNameInput.value && itemNameInput.value.trim().length > 0) {
+                userEditedItemName = true;
+            }
+            itemNameInput.addEventListener('input', function () {
+                userEditedItemName = itemNameInput.value.trim().length > 0;
             });
         }
-    }
 
-    /**
-     * Update form field visibility based on selected category
-     */
-    function updateFormFields(categoryId) {
-        if (!categoryId) {
-            showAllFields();
-            return;
+        if (categorySelect && categorySelect.tagName === 'SELECT') {
+            categorySelect.addEventListener('change', function () {
+                if (sizeSelect) sizeSelect.value = '';
+                if (layerSelect) layerSelect.value = '';
+                if (colorSelect) colorSelect.value = '';
+                updateFieldsForCategory(false);
+            });
         }
 
-        // Get the selected category name
-        const categorySelect = document.getElementById('CategoryID');
-        const selectedOption = categorySelect.options[categorySelect.selectedIndex];
-        const categoryName = selectedOption.text;
-
-        // Get configuration for this category
-        const config = CATEGORY_CONFIGS[categoryName] || CATEGORY_CONFIGS['default'];
-
-        // Hide all fields first
-        hideAllFields();
-
-        // Show only the visible fields for this category
-        config.visibleFields.forEach(fieldName => {
-            showField(fieldName);
-        });
-
-        // Add visual feedback
-        updateCategoryIndicator(categoryName);
-    }
-
-    /**
-     * Show a specific field
-     */
-    function showField(fieldName) {
-        const selector = fieldSelectors[fieldName];
-        if (!selector) {
-            console.warn(`Field selector not found for: ${fieldName}`);
-            return;
+        if (sizeSelect) {
+            sizeSelect.addEventListener('change', function () {
+                updateSuggestedItemName();
+            });
         }
 
-        const fieldElements = document.querySelectorAll(selector);
-        fieldElements.forEach(element => {
-            if (fieldName === 'ItemName') {
-                element.closest('.mb-3').style.display = 'block';
-            } else {
-                element.closest('.mb-3').style.display = 'block';
-            }
-        });
-    }
+        if (layerSelect) {
+            layerSelect.addEventListener('change', function () {
+                const rule = getCatalogRule(getSelectedCategoryName());
+                updateColorOptions(rule, '');
+                updateSuggestedItemName();
+            });
+        }
 
-    /**
-     * Hide a specific field
-     */
-    function hideField(fieldName) {
-        const selector = fieldSelectors[fieldName];
-        if (!selector) return;
+        if (colorSelect) {
+            colorSelect.addEventListener('change', function () {
+                updateSuggestedItemName();
+            });
+        }
 
-        const fieldElements = document.querySelectorAll(selector);
-        fieldElements.forEach(element => {
-            const container = element.closest('.mb-3');
-            if (container) {
-                container.style.display = 'none';
-            }
-        });
-    }
+        if (formElement) {
+            formElement.addEventListener('submit', function () {
+                [sizeContainer, layerContainer, colorContainer].forEach(function (container) {
+                    if (container && container.style.display === 'none') {
+                        container.querySelectorAll('input, select').forEach(function (el) {
+                            el.value = '';
+                            el.disabled = true;
+                        });
+                    }
+                });
+            });
+        }
 
-    /**
-     * Hide all optional fields
-     */
-    function hideAllFields() {
-        Object.keys(fieldSelectors).forEach(fieldName => {
-            if (fieldName !== 'CategoryID') {
-                hideField(fieldName);
-            }
-        });
-    }
-
-    /**
-     * Show all fields (reset to default)
-     */
-    function showAllFields() {
-        Object.keys(fieldSelectors).forEach(fieldName => {
-            showField(fieldName);
-        });
-    }
-
-    /**
-     * Update visual indicator for selected category
-     */
-    function updateCategoryIndicator(categoryName) {
-        const indicator = document.getElementById('categoryIndicator');
-        if (indicator) {
-            indicator.textContent = categoryName;
-            indicator.style.display = 'inline-block';
+        if (!initialValuesApplied) {
+            initialValuesApplied = true;
+            updateFieldsForCategory(true);
         }
     }
 
-    // Public API
     return {
         init: init,
-        updateFormFields: updateFormFields
+        updateFieldsForCategory: updateFieldsForCategory
     };
 })();
 
-// Initialize when DOM is ready
 document.addEventListener('DOMContentLoaded', function () {
     InventoryFormModule.init();
 });

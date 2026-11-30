@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PrintTrack.Data;
 using PrintTrack.Models;
+using PrintTrack.Services;
 using System.Diagnostics;
 using Rotativa.AspNetCore;
 
@@ -18,19 +19,51 @@ namespace PrintTrack.Controllers
         {
             _logger = logger;
             _context = context;
-        } 
+        }
+
+        private bool IsAdminOrOwner()
+        {
+            return User.IsInRole("Admin") || User.IsInRole("Owner");
+        }
+
+        private bool TryGetCurrentUserId(out int userId)
+        {
+            var userIdClaim = User.FindFirst("UserId")?.Value;
+            return int.TryParse(userIdClaim, out userId);
+        }
+
+        private IQueryable<Sales> ApplySalesOwnershipFilter(IQueryable<Sales> query, int currentUserId)
+        {
+            if (IsAdminOrOwner())
+            {
+                return query;
+            }
+
+            return query.Where(s => s.ProcessedBy == currentUserId);
+        }
+
         public IActionResult Sales()
         {
             return View("~/Views/Staff/Sales.cshtml");
         }
         public async Task<IActionResult> StaffSalesReport(DateTime? startDate, DateTime? endDate, string paymentMethod)
         {
-            var querySales = _context.Sales
-                .Include(s => s.SalesDetails)
-                .ThenInclude(sd => sd.Item)
-                .ThenInclude(i => i.CategoryNavigation)
-                .Include(s => s.ProcessedByUser)
-                .AsQueryable();
+            var currentUserId = 0;
+            if (!IsAdminOrOwner() && !TryGetCurrentUserId(out currentUserId))
+            {
+                return Forbid();
+            }
+
+            var querySales = ApplySalesOwnershipFilter(
+                _context.Sales
+                    .Include(s => s.SalesDetails)
+                    .ThenInclude(sd => sd.Item)
+                    .ThenInclude(i => i.CategoryNavigation)
+                    .Include(s => s.ProcessedByUser)
+                    .Include(s => s.Reversal)
+                        .ThenInclude(r => r!.ApprovedByUser)
+                    .AsQueryable(),
+                currentUserId);
 
             // Apply date filters - work independently
             if (startDate.HasValue)
@@ -93,12 +126,22 @@ namespace PrintTrack.Controllers
 
         public IActionResult StaffSalesReportPDF(DateTime? startDate, DateTime? endDate, string paymentMethod)
         {
-            var querySales = _context.Sales
-                .Include(s => s.SalesDetails)
-                .ThenInclude(sd => sd.Item)
-                .ThenInclude(i => i.CategoryNavigation)
-                .Include(s => s.ProcessedByUser)
-                .AsQueryable();
+            var currentUserId = 0;
+            if (!IsAdminOrOwner() && !TryGetCurrentUserId(out currentUserId))
+            {
+                return Forbid();
+            }
+
+            var querySales = ApplySalesOwnershipFilter(
+                _context.Sales
+                    .Include(s => s.SalesDetails)
+                    .ThenInclude(sd => sd.Item)
+                    .ThenInclude(i => i.CategoryNavigation)
+                    .Include(s => s.ProcessedByUser)
+                    .Include(s => s.Reversal)
+                        .ThenInclude(r => r!.ApprovedByUser)
+                    .AsQueryable(),
+                currentUserId);
 
             // Apply Start Date Filter
             if (startDate.HasValue)
@@ -150,19 +193,193 @@ namespace PrintTrack.Controllers
 
         public async Task<IActionResult> TransactionHistory()
         {
-            var transcations = await _context.Sales
+            var currentUserId = 0;
+            if (!IsAdminOrOwner() && !TryGetCurrentUserId(out currentUserId))
+            {
+                return Forbid();
+            }
+
+            var transcations = await ApplySalesOwnershipFilter(
+                    _context.Sales
+                        .Include(s => s.Reversal)
+                        .Include(s => s.ApprovedByUser)
+                        .Include(s => s.CancellationRequests)
+                            .ThenInclude(r => r.RequestedByUser)
+                        .Include(s => s.CancellationRequests)
+                            .ThenInclude(r => r.ReviewedByUser)
+                        .AsQueryable(),
+                    currentUserId)
                 .OrderByDescending(s => s.TransactionDate)
                 .ToListAsync();
 
             return View("~/Views/Staff/TransactionHistory.cshtml", transcations);
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RequestCancellation([FromBody] SaleCancellationSubmission? request)
+        {
+            if (request == null || request.SaleId <= 0)
+            {
+                return BadRequest(new { success = false, message = "Invalid cancellation request." });
+            }
+
+            if (!TryGetCurrentUserId(out var currentUserId))
+            {
+                return Forbid();
+            }
+
+            var trimmedReason = request.Reason?.Trim();
+            if (string.IsNullOrWhiteSpace(trimmedReason) || trimmedReason.Length < 3)
+            {
+                return BadRequest(new { success = false, message = "Please enter a cancellation reason (at least 3 characters)." });
+            }
+
+            if (trimmedReason.Length > 255)
+            {
+                return BadRequest(new { success = false, message = "Cancellation reason cannot exceed 255 characters." });
+            }
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                // Lock the sale row so duplicate or concurrent cancellation requests serialize cleanly
+                var sale = await _context.Sales
+                    .FromSqlRaw("SELECT * FROM `Sales` WHERE `SaleID` = {0} FOR UPDATE", request.SaleId)
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync();
+
+                if (sale == null)
+                {
+                    await transaction.RollbackAsync();
+                    return NotFound(new { success = false, message = "Transaction not found." });
+                }
+
+                if (sale.ProcessedBy != currentUserId)
+                {
+                    await transaction.RollbackAsync();
+                    return Forbid();
+                }
+
+                var alreadyVoided = await _context.SaleReversals
+                    .AsNoTracking()
+                    .AnyAsync(r => r.OriginalSaleID == sale.SaleID);
+
+                if (alreadyVoided || string.Equals(sale.ApprovalStatus, "Voided", StringComparison.OrdinalIgnoreCase))
+                {
+                    await transaction.RollbackAsync();
+                    return Conflict(new { success = false, message = $"Transaction #{sale.SaleID} has already been voided/cancelled." });
+                }
+
+                if (string.Equals(sale.ApprovalStatus, "Approved", StringComparison.OrdinalIgnoreCase))
+                {
+                    await transaction.RollbackAsync();
+                    return BadRequest(new { success = false, message = "Transactions already approved by Admin cannot be cancelled." });
+                }
+
+                if (string.Equals(sale.PaymentMethod, "Credit", StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(sale.PaymentStatus, "Paid", StringComparison.OrdinalIgnoreCase))
+                {
+                    await transaction.RollbackAsync();
+                    return BadRequest(new { success = false, message = "Paid credit transactions cannot be cancelled." });
+                }
+
+                var hasActiveRequest = await _context.SaleCancellationRequests
+                    .AsNoTracking()
+                    .AnyAsync(r => r.SaleID == sale.SaleID && (r.Status == "Pending" || r.Status == "Approved"));
+
+                if (hasActiveRequest)
+                {
+                    await transaction.RollbackAsync();
+                    return Conflict(new { success = false, message = $"A cancellation request for Transaction #{sale.SaleID} is already pending or approved." });
+                }
+
+                var now = DateTime.Now;
+                var cancellationRequest = new SaleCancellationRequest
+                {
+                    SaleID = sale.SaleID,
+                    RequestedByUserId = currentUserId,
+                    Reason = trimmedReason,
+                    Status = "Pending",
+                    RequestedAt = now
+                };
+
+                _context.SaleCancellationRequests.Add(cancellationRequest);
+                await _context.SaveChangesAsync();
+
+                _context.AuditLogs.Add(AuditLogHelper.CreateEntry(
+                    actor: User,
+                    action: $"Requested cancellation for sale #{sale.SaleID} ({sale.TotalAmount:N2}). Reason: {trimmedReason}",
+                    entityType: "SaleCancellationRequest",
+                    entityId: sale.SaleID.ToString(),
+                    reason: trimmedReason,
+                    beforeValues: new
+                    {
+                        sale.PaymentStatus,
+                        CancellationStatus = "None"
+                    },
+                    afterValues: new
+                    {
+                        RequestId = cancellationRequest.SaleCancellationRequestID,
+                        CancellationStatus = "Pending",
+                        RequestedByUserId = currentUserId,
+                        RequestedAt = now
+                    },
+                    timestamp: now,
+                    explicitUserId: currentUserId));
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return Json(new
+                {
+                    success = true,
+                    message = $"Cancellation request for Sale #{sale.SaleID} submitted for Admin approval.",
+                    requestId = cancellationRequest.SaleCancellationRequestID
+                });
+            }
+            catch (Exception)
+            {
+                await transaction.RollbackAsync();
+                return StatusCode(StatusCodes.Status500InternalServerError, new
+                {
+                    success = false,
+                    message = "An error occurred while submitting the cancellation request."
+                });
+            }
+        }
+
         public async Task<IActionResult> TransactionDetails(int id)
         {
-            var sale = await _context.Sales
-                .Include(s => s.SalesDetails)
-                .ThenInclude(sd => sd.Item)
-                .FirstOrDefaultAsync(s => s.SaleID == id);
+            var currentUserId = 0;
+            if (!IsAdminOrOwner() && !TryGetCurrentUserId(out currentUserId))
+            {
+                return Forbid();
+            }
+
+            if (id <= 0)
+            {
+                return NotFound();
+            }
+
+            var sale = await ApplySalesOwnershipFilter(
+                    _context.Sales
+                        .Include(s => s.SalesDetails)
+                        .ThenInclude(sd => sd.Item)
+                        .Include(s => s.Reversal)
+                            .ThenInclude(r => r!.ApprovedByUser)
+                        .Include(s => s.ApprovedByUser)
+                        .Include(s => s.CreditPayments)
+                            .ThenInclude(p => p.RecordedByUser)
+                        .Include(s => s.CreditAdjustments)
+                            .ThenInclude(a => a.ApprovedByUser)
+                        .Include(s => s.CancellationRequests)
+                            .ThenInclude(r => r.RequestedByUser)
+                        .Include(s => s.CancellationRequests)
+                            .ThenInclude(r => r.ReviewedByUser)
+                        .Where(s => s.SaleID == id),
+                    currentUserId)
+                .FirstOrDefaultAsync();
             if (sale == null)
             {
                 return NotFound();
@@ -176,5 +393,11 @@ namespace PrintTrack.Controllers
         {
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
+    }
+
+    public class SaleCancellationSubmission
+    {
+        public int SaleId { get; set; }
+        public string Reason { get; set; } = string.Empty;
     }
 }

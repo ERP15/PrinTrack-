@@ -182,15 +182,36 @@ def forecast():
         }), 500
 
 @app.route('/backup-database', methods=['POST'])
+@token_required
 def backup_endpoint():
     try:
         result = backup_database()
-        status_code = 200 if result['success'] else 500
+        status_code = 200 if result.get('success') else 500
         return jsonify(result), status_code
     except Exception as ex:
         import logging
         logging.error("Backup Database Error: %s", str(ex))
         return jsonify({
+            "success": False,
+            "error": str(ex)
+        }), 500
+
+
+@app.route('/restore-verify', methods=['POST'])
+@token_required
+def restore_verify_endpoint():
+    try:
+        data = request.get_json(silent=True) or {}
+        sql_file_path = data.get('sql_file_path')
+        test_db_name = data.get('test_db_name')
+        result = verify_restore_sql(sql_file_path, test_db_name)
+        status_code = 200 if result.get('success') else 500
+        return jsonify(result), status_code
+    except Exception as ex:
+        import logging
+        logging.error("Restore Verification Error: %s", str(ex))
+        return jsonify({
+            "success": False,
             "error": str(ex)
         }), 500
 

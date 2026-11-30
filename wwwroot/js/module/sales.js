@@ -1,16 +1,98 @@
-﻿// Sales module functionality
+// Sales module functionality
 const SalesModule = (function () {
     let cartItems = [];
     let allItems = [];
+    let servicePrices = {};
+    let servicePricesLoaded = false;
     let currentServiceType = null;
     let currentServiceDetails = null;
+    let isSubmittingSale = false;
+    let pendingIdempotencyKey = null;
 
     // Initialize sales module
     function initializeSales() {
         loadAllItems();
+        loadServicePrices();
         setupEventHandlers();
         setupPaymentMethodHandlers();
         setupServiceHandlers();
+    }
+
+    function generateIdempotencyKey() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+            return window.crypto.randomUUID();
+        }
+        return 'sale-' + Date.now() + '-' + Math.random().toString(36).substring(2, 12);
+    }
+
+    function resetPendingSubmissionKey() {
+        if (!isSubmittingSale) {
+            pendingIdempotencyKey = null;
+        }
+    }
+
+    function cancelTransactionToListing() {
+        cartItems = [];
+        pendingIdempotencyKey = null;
+        currentServiceType = 'Retail';
+        $('#serviceType').val('Retail');
+        $('#printingSection').slideUp();
+        $('#laminationSection').slideUp();
+        $('#searchBox').val('');
+        $('#paperItem').val('');
+        $('#pageCount').val(1);
+        $('#copies').val(1);
+        $('#paperNeeded').val('');
+        $('#laminationType').val('');
+        $('#laminationQuantity').val(1);
+        $('input[name="paymentMethod"]').prop('checked', false);
+        $('#cashMethod').prop('checked', true);
+        $('#creditFields').slideUp();
+        $('#clientName').val('');
+        $('#dueDate').val('');
+        updateTotalAmount();
+        togglePaymentMethodSection();
+        displayItems(allItems);
+    }
+
+    function resetSaleForm() {
+        cancelTransactionToListing();
+    }
+
+    // Load trusted service prices from server database
+    function loadServicePrices() {
+        $.ajax({
+            url: '/Sales/GetServicePrices',
+            type: 'GET',
+            dataType: 'json',
+            success: function (data) {
+                if (data && data.error) {
+                    console.error('Error loading service prices:', data.error);
+                    return;
+                }
+
+                if (!Array.isArray(data)) {
+                    console.error('Invalid service prices format received:', data);
+                    return;
+                }
+
+                const loadedPrices = {};
+                data.forEach(item => {
+                    const type = item.serviceType ?? item.ServiceType;
+                    const option = item.optionKey ?? item.OptionKey;
+                    const price = parseFloat(item.unitPrice ?? item.UnitPrice);
+                    if (type && option && Number.isFinite(price) && price > 0) {
+                        loadedPrices[`${type}:${option}`] = price;
+                    }
+                });
+
+                servicePrices = loadedPrices;
+                servicePricesLoaded = true;
+            },
+            error: function (xhr, status, error) {
+                console.error('AJAX Error loading service prices:', status, error);
+            }
+        });
     }
 
     // Setup service type change handlers
@@ -27,6 +109,7 @@ const SalesModule = (function () {
                     return;
                 }
                 cartItems = [];
+                resetPendingSubmissionKey();
             }
 
             // Show/hide printing section
@@ -48,15 +131,12 @@ const SalesModule = (function () {
     }
 
     // Load paper items from inventory
-    // Load paper items from inventory
     function loadPaperItems() {
         $.ajax({
             url: '/Sales/GetPaperItems',
             type: 'GET',
             dataType: 'json',
             success: function (data) {
-                // Removed: console.log('Paper items response:', data);
-
                 if (data && data.error) {
                     console.error('Error loading paper items:', data.error);
                     $('#paperItem').html('<option value="">Error: ' + data.error + '</option>');
@@ -91,8 +171,6 @@ const SalesModule = (function () {
             type: 'GET',
             dataType: 'json',
             success: function (data) {
-                // Removed: console.log('Sales.GetAllItems response:', data);
-
                 if (data && data.error) {
                     console.error('Error loading items:', data.error);
                     showAlert('Error loading items: ' + data.error, 'danger');
@@ -107,7 +185,6 @@ const SalesModule = (function () {
 
                 allItems = data || [];
                 currentServiceType = 'Retail';
-                // Removed: console.log('Items loaded:', allItems.length, allItems);
                 displayItems(allItems);
             },
             error: function (xhr, status, error) {
@@ -121,12 +198,17 @@ const SalesModule = (function () {
     // Setup payment method handlers
     function setupPaymentMethodHandlers() {
         $('input[name="paymentMethod"]').on('change', function () {
+            resetPendingSubmissionKey();
             const method = $(this).val();
             if (method === 'Credit') {
                 $('#creditFields').slideDown();
             } else {
                 $('#creditFields').slideUp();
             }
+        });
+
+        $('#clientName, #dueDate').on('change input', function () {
+            resetPendingSubmissionKey();
         });
     }
 
@@ -175,6 +257,12 @@ const SalesModule = (function () {
 
             if (!['Printing', 'Photocopy', 'Lamination'].includes(serviceType)) {
                 alert('Please select a valid service type');
+                return;
+            }
+
+            if (!servicePricesLoaded) {
+                alert('Service prices are still loading. Please try again in a moment.');
+                loadServicePrices();
                 return;
             }
 
@@ -255,6 +343,7 @@ const SalesModule = (function () {
             };
 
             cartItems.push(serviceItem);
+            resetPendingSubmissionKey();
             displayCartItems();
             updateTotalAmount();
             togglePaymentMethodSection();
@@ -273,15 +362,27 @@ const SalesModule = (function () {
             alert('Service added to cart!');
         });
 
-        // Save transaction with service support
+        // Cancel before saving: discard cart and return to original Sales Module item listing
+        $(document).on('click', '#cancelTransaction', function () {
+            if (isSubmittingSale) {
+                return;
+            }
+            cancelTransactionToListing();
+        });
+
+        // Save transaction with service support and duplicate submission protection
         $(document).on('click', '#saveTransaction', function () {
+            if (isSubmittingSale) {
+                return;
+            }
+
             if (cartItems.length === 0) {
                 alert('Please add items to cart');
                 return;
             }
 
             const paymentMethod = $('input[name="paymentMethod"]:checked').val() || 'Cash';
-            const grandTotal = calculateGrandTotal();
+            const grandTotal = Math.round(calculateGrandTotal() * 100) / 100;
 
             if (!['Cash', 'GCash', 'Credit'].includes(paymentMethod)) {
                 alert('Please select a valid payment method');
@@ -317,18 +418,26 @@ const SalesModule = (function () {
                 }
             }
 
-            const payloadCart = cartItems.map(item => ({
-                ItemID: item.ItemID || null,
-                Quantity: item.Quantity,
-                UnitPrice: item.UnitPrice,
-                SubTotal: item.Quantity * item.UnitPrice,
-                ServiceType: item.ServiceType || null,
-                ServiceDetails: item.ServiceDetails ? JSON.stringify(item.ServiceDetails) : null
-            }));
+            if (!pendingIdempotencyKey) {
+                pendingIdempotencyKey = generateIdempotencyKey();
+            }
+
+            const payloadCart = cartItems.map(item => {
+                const subTotal = Math.round(item.Quantity * item.UnitPrice * 100) / 100;
+                return {
+                    ItemID: item.ItemID || null,
+                    Quantity: item.Quantity,
+                    UnitPrice: item.UnitPrice,
+                    SubTotal: subTotal,
+                    ServiceType: item.ServiceType || null,
+                    ServiceDetails: item.ServiceDetails ? JSON.stringify(item.ServiceDetails) : null
+                };
+            });
 
             const token = $('input[name="__RequestVerificationToken"]').val();
 
             const saleRequest = {
+                IdempotencyKey: pendingIdempotencyKey,
                 GrandTotal: grandTotal,
                 PaymentMethod: paymentMethod,
                 CurrentServiceType: currentServiceType,
@@ -340,36 +449,54 @@ const SalesModule = (function () {
                 saleRequest.DueDate = $('#dueDate').val();
             }
 
+            const $saveBtn = $('#saveTransaction');
+            isSubmittingSale = true;
+            $saveBtn.prop('disabled', true);
+
             $.ajax({
                 url: '/Sales/SaveSale',
                 type: 'POST',
                 contentType: 'application/json; charset=utf-8',
                 headers: {
-                    'RequestVerificationToken': token
+                    'RequestVerificationToken': token,
+                    'Idempotency-Key': pendingIdempotencyKey
                 },
                 data: JSON.stringify(saleRequest),
                 dataType: 'json',
                 success: function (response) {
                     if (response.success) {
                         alert(response.message);
-                        cartItems = [];
-                        currentServiceType = 'Retail';
-                        displayItems(allItems);
-                        updateTotalAmount();
-                        $('#serviceType').val('Retail').change();
-                        $('input[name="paymentMethod"]').prop('checked', false);
-                        $('#cashMethod').prop('checked', true);
-                        $('#creditFields').slideUp();
-                        $('#clientName').val('');
-                        $('#dueDate').val('');
+                        pendingIdempotencyKey = null;
+                        resetSaleForm();
+                    } else if (response.duplicate) {
+                        alert(response.message);
+                        if (response.saleId) {
+                            pendingIdempotencyKey = null;
+                            resetSaleForm();
+                        }
                     } else {
+                        pendingIdempotencyKey = null;
                         alert('Error: ' + response.message);
                     }
                 },
                 error: function (xhr, status, error) {
+                    const responseJson = xhr.responseJSON;
+                    if (xhr.status === 409 && responseJson && responseJson.duplicate) {
+                        alert(responseJson.message || 'This transaction has already been processed.');
+                        if (responseJson.saleId) {
+                            pendingIdempotencyKey = null;
+                            resetSaleForm();
+                        }
+                        return;
+                    }
+
                     console.error('Save Transaction Error:', error);
                     console.error('Response:', xhr.responseText);
-                    alert('Error saving transaction: ' + error);
+                    alert('Error saving transaction: ' + (responseJson?.message || error));
+                },
+                complete: function () {
+                    isSubmittingSale = false;
+                    $saveBtn.prop('disabled', false);
                 }
             });
         });
@@ -401,6 +528,7 @@ const SalesModule = (function () {
                 });
             }
 
+            resetPendingSubmissionKey();
             displayCartItems();
             updateTotalAmount();
             togglePaymentMethodSection();
@@ -415,28 +543,32 @@ const SalesModule = (function () {
             if (item && newQuantity > 0) {
                 item.Quantity = newQuantity;
                 item.Total = item.Quantity * item.UnitPrice;
+                resetPendingSubmissionKey();
                 displayCartItems();
                 updateTotalAmount();
             }
         });
     }
 
-    // Calculate service price based on type and specifications
+    // Calculate service price preview using rates loaded from server database
     function calculateServicePrice(serviceType, quantity, details) {
         let pricePerUnit = 0;
 
         switch (serviceType) {
-            case 'Printing':
+            case 'Printing': {
                 const printTotalPages = details.PageCount * details.Copies;
-                pricePerUnit = details.PrintColor === 'Colored' ? 2.50 : 1.50;
-                return pricePerUnit * printTotalPages;
-            case 'Photocopy':
+                pricePerUnit = servicePrices[`Printing:${details.PrintColor}`] || 0;
+                return Math.round(pricePerUnit * printTotalPages * 100) / 100;
+            }
+            case 'Photocopy': {
                 const photocopyTotalPages = details.PageCount * details.Copies;
-                pricePerUnit = details.PrintColor === 'Colored' ? 2.00 : 0.50;
-                return pricePerUnit * photocopyTotalPages;
-            case 'Lamination':
-                pricePerUnit = 5.00; // ₱5 per item
-                return pricePerUnit * quantity;
+                pricePerUnit = servicePrices[`Photocopy:${details.PrintColor}`] || 0;
+                return Math.round(pricePerUnit * photocopyTotalPages * 100) / 100;
+            }
+            case 'Lamination': {
+                pricePerUnit = servicePrices['Lamination:Default'] || 0;
+                return Math.round(pricePerUnit * quantity * 100) / 100;
+            }
             default:
                 return 0;
         }
@@ -542,6 +674,7 @@ const SalesModule = (function () {
             cartItems = cartItems.filter(i => i.ItemID !== itemId);
         }
 
+        resetPendingSubmissionKey();
         displayCartItems();
         updateTotalAmount();
         togglePaymentMethodSection();

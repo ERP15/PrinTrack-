@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -42,7 +42,7 @@ namespace PrintTrack.Controllers
         {
             if (User.Identity?.IsAuthenticated == true)
             {
-                if (User.IsInRole("Admin"))
+                if (User.IsInRole("Admin") || User.IsInRole("Owner"))
                 {
                     return RedirectToAction("Dashboard", "Admin");
                 }
@@ -53,6 +53,10 @@ namespace PrintTrack.Controllers
             }
 
             ViewBag.SessionExpired = expired;
+            if (TempData["AccountDeactivatedMessage"] is string deactivatedMessage)
+            {
+                ModelState.AddModelError(string.Empty, deactivatedMessage);
+            }
             return View(new User());
         }
 
@@ -67,7 +71,9 @@ namespace PrintTrack.Controllers
                 return View(new User());
             }
 
-            var attemptKey = $"login-attempts:{username}:{HttpContext.Connection.RemoteIpAddress}";
+            var trimmedUsername = username.Trim();
+            var remoteIp = HttpContext.Connection.RemoteIpAddress?.ToString();
+            var attemptKey = $"login-attempts:{username}:{remoteIp}";
             var attempts = _memoryCache.GetOrCreate<int>(attemptKey, e =>
             {
                 e.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15);
@@ -75,6 +81,15 @@ namespace PrintTrack.Controllers
             });
             if (attempts >= 5)
             {
+                await RecordAuthAuditAsync(
+                    action: $"Blocked login attempt for \"{trimmedUsername}\" (rate limit exceeded).",
+                    entityType: "Auth",
+                    entityId: null,
+                    reason: "Account locked after repeated failed attempts",
+                    afterValues: new { Outcome = "LockedOut", AttemptCount = attempts, RemoteIp = remoteIp },
+                    explicitUserId: null,
+                    explicitUsername: trimmedUsername);
+
                 ModelState.AddModelError("", "Too many failed login attempts. Try again later.");
                 return View(new User());
             }
@@ -84,9 +99,34 @@ namespace PrintTrack.Controllers
 
             if (auth_user == null || !BCrypt.Net.BCrypt.Verify(password, auth_user.password))
             {
-                
+                var nextAttempts = attempts + 1;
+                await RecordAuthAuditAsync(
+                    action: $"Failed login attempt for \"{auth_user?.username ?? trimmedUsername}\".",
+                    entityType: "Auth",
+                    entityId: auth_user?.Id.ToString(),
+                    reason: auth_user == null ? "Unknown account" : "Invalid password",
+                    afterValues: new { Outcome = "Failed", AttemptCount = nextAttempts, RemoteIp = remoteIp },
+                    explicitUserId: auth_user?.Id,
+                    explicitUsername: auth_user?.username ?? trimmedUsername);
+
                 ModelState.AddModelError("", "Incorrect username or password.");
-                _memoryCache.Set(attemptKey, attempts + 1, _failedAttemptOptions);
+                _memoryCache.Set(attemptKey, nextAttempts, _failedAttemptOptions);
+                return View(new User());
+            }
+
+            // Reject deactivated accounts after credential check
+            if (!auth_user.IsActive)
+            {
+                await RecordAuthAuditAsync(
+                    action: $"Rejected login attempt for deactivated account \"{auth_user.username}\".",
+                    entityType: "Auth",
+                    entityId: auth_user.Id.ToString(),
+                    reason: "Account deactivated",
+                    afterValues: new { Outcome = "Rejected", IsActive = false, RemoteIp = remoteIp },
+                    explicitUserId: auth_user.Id,
+                    explicitUsername: auth_user.username);
+
+                ModelState.AddModelError("", "Your account has been deactivated by an administrator. Please contact your administrator for assistance.");
                 return View(new User());
             }
 
@@ -111,16 +151,16 @@ namespace PrintTrack.Controllers
 
                 return RedirectToAction("VerifyMFA", new {userId = auth_user.Id });
             }
-          
+
+            await RecordLoginAuditAsync(auth_user, mfaVerified: false);
             await SignInUser(auth_user);
-            await RecordLoginAuditAsync(auth_user);
 
             if (auth_user.MustChangePassword)
             {
                 return RedirectToAction(nameof(ChangePassword));
             }
 
-            if (auth_user.user_role == "Admin")
+            if (auth_user.user_role == "Admin" || auth_user.user_role == "Owner")
             {
                 return RedirectToAction("Dashboard", "Admin");
             }
@@ -209,25 +249,52 @@ namespace PrintTrack.Controllers
                 return RedirectToAction("Login", "Login");
             }
 
+            var remoteIp = HttpContext.Connection.RemoteIpAddress?.ToString();
             var isValid = await _mfaService.VerifyMFACodeAsync(model.UserId, model.VerificationCode);
 
             if (!isValid)
             {
+                await RecordAuthAuditAsync(
+                    action: $"Failed MFA verification for \"{user.username}\".",
+                    entityType: "Auth",
+                    entityId: user.Id.ToString(),
+                    reason: "Invalid or expired verification code",
+                    afterValues: new { Outcome = "MFAFailed", RemoteIp = remoteIp },
+                    explicitUserId: user.Id,
+                    explicitUsername: user.username);
+
                 ModelState.AddModelError("VerificationCode", "Invalid or expired verification code.");
                 model.MaskEmail = MaskEmail(user.user_email);
                 return View(model);
             }
 
+            // Re-check account is still active (may have been deactivated while MFA was pending)
+            if (!user.IsActive)
+            {
+                await RecordAuthAuditAsync(
+                    action: $"Rejected MFA login for deactivated account \"{user.username}\".",
+                    entityType: "Auth",
+                    entityId: user.Id.ToString(),
+                    reason: "Account deactivated",
+                    afterValues: new { Outcome = "Rejected", IsActive = false, RemoteIp = remoteIp },
+                    explicitUserId: user.Id,
+                    explicitUsername: user.username);
+
+                _memoryCache.Remove($"mfa-pending:{model.UserId}");
+                TempData["AccountDeactivatedMessage"] = "Your account has been deactivated by an administrator. Please contact your administrator for assistance.";
+                return RedirectToAction("Login", "Login");
+            }
+
             _memoryCache.Remove($"mfa-pending:{model.UserId}");
 
+            await RecordLoginAuditAsync(user, mfaVerified: true);
             await SignInUser(user);
-            await RecordLoginAuditAsync(user);
             if (user.MustChangePassword)
             {
                 return RedirectToAction(nameof(ChangePassword));
             }
 
-            if (user.user_role == "Admin")
+            if (user.user_role == "Admin" || user.user_role == "Owner")
             {
                 return RedirectToAction("Dashboard", "Admin");
             }
@@ -259,14 +326,44 @@ namespace PrintTrack.Controllers
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(claimsIdentity), authProperties);
         }
 
-        private async Task RecordLoginAuditAsync(User user)
+        private async Task RecordLoginAuditAsync(User user, bool mfaVerified)
         {
-            _context.AuditLogs.Add(new AuditLog
-            {
-                UserId = user.Id,
-                Action = "Successful login.",
-                DateTime = DateTime.Now
-            });
+            var remoteIp = HttpContext.Connection.RemoteIpAddress?.ToString();
+            _context.AuditLogs.Add(AuditLogHelper.CreateEntry(
+                actor: null,
+                action: mfaVerified ? "Successful login (MFA verified)." : "Successful login.",
+                entityType: "Auth",
+                entityId: user.Id.ToString(),
+                afterValues: new
+                {
+                    Outcome = "Success",
+                    Role = user.user_role,
+                    MfaVerified = mfaVerified,
+                    RemoteIp = remoteIp
+                },
+                explicitUserId: user.Id,
+                explicitUsername: user.username));
+            await _context.SaveChangesAsync();
+        }
+
+        private async Task RecordAuthAuditAsync(
+            string action,
+            string entityType,
+            string? entityId,
+            string? reason,
+            object? afterValues,
+            int? explicitUserId,
+            string? explicitUsername)
+        {
+            _context.AuditLogs.Add(AuditLogHelper.CreateEntry(
+                actor: null,
+                action: action,
+                entityType: entityType,
+                entityId: entityId,
+                reason: reason,
+                afterValues: afterValues,
+                explicitUserId: explicitUserId,
+                explicitUsername: explicitUsername));
             await _context.SaveChangesAsync();
         }
 
@@ -302,16 +399,38 @@ namespace PrintTrack.Controllers
 
             if (!BCrypt.Net.BCrypt.Verify(model.CurrentPassword, user.password))
             {
+                await RecordAuthAuditAsync(
+                    action: $"Failed password change attempt for \"{user.username}\".",
+                    entityType: "User",
+                    entityId: user.Id.ToString(),
+                    reason: "Current password is incorrect",
+                    afterValues: new { Outcome = "Failed" },
+                    explicitUserId: user.Id,
+                    explicitUsername: user.username);
+
                 ModelState.AddModelError(nameof(model.CurrentPassword), "Current password is incorrect.");
                 return View(model);
             }
 
+            var previousMustChange = user.MustChangePassword;
             user.password = BCrypt.Net.BCrypt.HashPassword(model.NewPassword);
             user.MustChangePassword = false;
+
+            _context.AuditLogs.Add(AuditLogHelper.CreateEntry(
+                actor: User,
+                action: $"Changed password for account \"{user.username}\".",
+                entityType: "User",
+                entityId: user.Id.ToString(),
+                reason: previousMustChange ? "Required initial password change" : "User-initiated password change",
+                beforeValues: new { MustChangePassword = previousMustChange },
+                afterValues: new { PasswordChanged = true, MustChangePassword = false },
+                explicitUserId: user.Id,
+                explicitUsername: user.username));
+
             await _context.SaveChangesAsync();
             await SignInUser(user);
 
-            if (user.user_role == "Admin")
+            if (user.user_role == "Admin" || user.user_role == "Owner")
             {
                 return RedirectToAction("Dashboard", "Admin");
             }
@@ -342,6 +461,22 @@ namespace PrintTrack.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                var currentUserId = AuditLogHelper.TryParseUserId(User);
+                _context.AuditLogs.Add(AuditLogHelper.CreateEntry(
+                    actor: User,
+                    action: "User logged out.",
+                    entityType: "Auth",
+                    entityId: currentUserId?.ToString(),
+                    afterValues: new
+                    {
+                        Outcome = "LoggedOut",
+                        RemoteIp = HttpContext.Connection.RemoteIpAddress?.ToString()
+                    }));
+                await _context.SaveChangesAsync();
+            }
+
             _sessionActivity.Remove(User.FindFirst("SessionId")?.Value);
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return RedirectToAction("Login", "Login");
@@ -362,7 +497,7 @@ namespace PrintTrack.Controllers
             // Prevent authenticated users from using the Forgot Password flow
             if (User.Identity?.IsAuthenticated == true)
             {
-                if (User.IsInRole("Admin"))
+                if (User.IsInRole("Admin") || User.IsInRole("Owner"))
                 {
                     return RedirectToAction("Dashboard", "Admin");
                 }
@@ -385,7 +520,7 @@ namespace PrintTrack.Controllers
             // Prevent authenticated users from using the Forgot Password flow
             if (User.Identity?.IsAuthenticated == true)
             {
-                if (User.IsInRole("Admin"))
+                if (User.IsInRole("Admin") || User.IsInRole("Owner"))
                 {
                     return RedirectToAction("Dashboard", "Admin");
                 }
@@ -423,6 +558,21 @@ namespace PrintTrack.Controllers
 
             user.passwordResetToken = hashedToken;
             user.passwordResetTokenExpiration = DateTime.UtcNow.AddHours(1);
+
+            _context.AuditLogs.Add(AuditLogHelper.CreateEntry(
+                actor: null,
+                action: $"Password reset requested for account \"{user.username}\".",
+                entityType: "User",
+                entityId: user.Id.ToString(),
+                reason: "Forgot password request",
+                afterValues: new
+                {
+                    ResetTokenIssued = true,
+                    RemoteIp = HttpContext.Connection.RemoteIpAddress?.ToString()
+                },
+                explicitUserId: user.Id,
+                explicitUsername: user.username));
+
             await _context.SaveChangesAsync();
 
             // Build callback using url-safe encoding
@@ -502,13 +652,44 @@ namespace PrintTrack.Controllers
             var user = await _context.Users.FirstOrDefaultAsync(u => u.user_email == model.user_email && u.passwordResetToken == hashedIncoming);
             if (user == null || user.passwordResetTokenExpiration == null || user.passwordResetTokenExpiration < DateTime.UtcNow)
             {
+                var attemptedEmail = model.user_email.Trim();
+                await RecordAuthAuditAsync(
+                    action: $"Failed password reset attempt for \"{attemptedEmail}\".",
+                    entityType: "Auth",
+                    entityId: user?.Id.ToString(),
+                    reason: "Invalid or expired password reset token",
+                    afterValues: new
+                    {
+                        Outcome = "Failed",
+                        RemoteIp = HttpContext.Connection.RemoteIpAddress?.ToString()
+                    },
+                    explicitUserId: user?.Id,
+                    explicitUsername: user?.username ?? attemptedEmail);
+
                 ViewBag.Message = "Invalid or expired password reset token.";
                 return View(model);
             }
 
+            var previousMustChange = user.MustChangePassword;
             user.password = BCrypt.Net.BCrypt.HashPassword(model.password);
             user.passwordResetToken = null;
             user.passwordResetTokenExpiration = null;
+
+            _context.AuditLogs.Add(AuditLogHelper.CreateEntry(
+                actor: null,
+                action: $"Completed password reset for account \"{user.username}\".",
+                entityType: "User",
+                entityId: user.Id.ToString(),
+                reason: "Password reset via email token",
+                beforeValues: new { MustChangePassword = previousMustChange },
+                afterValues: new
+                {
+                    PasswordReset = true,
+                    MustChangePassword = user.MustChangePassword,
+                    RemoteIp = HttpContext.Connection.RemoteIpAddress?.ToString()
+                },
+                explicitUserId: user.Id,
+                explicitUsername: user.username));
 
             await _context.SaveChangesAsync();
 

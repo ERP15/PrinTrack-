@@ -169,9 +169,11 @@
                 {
                     foreach (var log in Model.Logs)
                     {
+                        var actorName = log.User?.username ?? log.Username ?? "System";
+
                         <tr>
                             <td>@log.DateTime.ToString("MMM dd, yyyy hh:mm:ss tt")</td>
-                            <td>@(log.User?.username ?? "System")</td>
+                            <td>@actorName</td>
                             <td>@(log.Action ?? string.Empty)</td>
                         </tr>
                     }

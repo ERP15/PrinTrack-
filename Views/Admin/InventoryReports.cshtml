@@ -1,6 +1,10 @@
-﻿@model List<PrintTrack.Models.Inventory>
+@model List<PrintTrack.Models.Inventory>
+@using PrintTrack.Services
 @{
     ViewData["Title"] = "Inventory Reports";
+    var selectedStatus = ViewBag.SelectedStatus as string ?? Context.Request.Query["status"].ToString();
+    var selectedCategory = ViewBag.SelectedCategory as string ?? Context.Request.Query["category"].ToString();
+    var categories = ViewBag.Categories as List<string> ?? PaperVariantCatalog.StandardCategories.ToList();
 }
 
 <div class="container-fluid mt-4">
@@ -31,9 +35,10 @@
                                     <label class="form-label fw-semibold">Status</label>
                                     <select name="status" class="form-select form-select-sm">
                                         <option value="">All Statuses</option>
-                                        <option value="Active">Active</option>
-                                        <option value="Inactive">Inactive</option>
-                                        <option value="Low Stock">Low Stock</option>
+                                        <option value="Active" selected="@(selectedStatus == "Active" ? "selected" : null)">Active</option>
+                                        <option value="Low Stock" selected="@(selectedStatus == "Low Stock" ? "selected" : null)">Low Stock</option>
+                                        <option value="Out of Stock" selected="@(selectedStatus == "Out of Stock" ? "selected" : null)">Out of Stock</option>
+                                        <option value="Inactive" selected="@(selectedStatus == "Inactive" ? "selected" : null)">Inactive</option>
                                     </select>
                                 </div>
 
@@ -41,10 +46,10 @@
                                     <label class="form-label fw-semibold">Category</label>
                                     <select name="category" class="form-select form-select-sm">
                                         <option value="">All Categories</option>
-                                        <option value="Paper">Paper</option>
-                                        <option value="Receipt">Receipt</option>
-                                        <option value="Carbonless Paper">Carbonless Paper</option>
-                                        <option value="Bond Paper">Bond Paper</option>
+                                        @foreach (var cat in categories)
+                                        {
+                                            <option value="@cat" selected="@(string.Equals(selectedCategory, cat, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@cat</option>
+                                        }
                                     </select>
                                 </div>
 
@@ -60,19 +65,19 @@
 
                     <!-- Export Section -->
                     <div class="d-flex justify-content-end gap-2 mb-4">
-                        <a href="@Url.Action("ExportInventoryToPdf", "Inventory", new { status = Context.Request.Query["status"].ToString(), category = Context.Request.Query["category"].ToString() })"
+                        <a href="@Url.Action("ExportInventoryToPdf", "Inventory", new { status = selectedStatus, category = selectedCategory })"
                            class="btn btn-danger btn-sm"
                            title="Download as PDF file">
                             <i class="fa-solid fa-file-pdf me-1"></i>
                             Export to PDF
                         </a>
-                        <a href="@Url.Action("ExportInventoryToExcel", "Inventory")" 
+                        <a href="@Url.Action("ExportInventoryToExcel", "Inventory", new { status = selectedStatus, category = selectedCategory })"
                            class="btn btn-success btn-sm" 
                            title="Download as Excel file">
                             <i class="fa-solid fa-file-excel me-1"></i>
                             Export to Excel
                         </a>
-                        <a href="@Url.Action("ExportInventoryToCsv", "Inventory")" 
+                        <a href="@Url.Action("ExportInventoryToCsv", "Inventory", new { status = selectedStatus, category = selectedCategory })"
                            class="btn btn-info btn-sm" 
                            title="Download as CSV file">
                             <i class="fa-solid fa-file-csv me-1"></i>
@@ -92,6 +97,10 @@
                                     <th>
                                         <i class="fa-solid fa-folder me-1"></i>
                                         Category
+                                    </th>
+                                    <th>
+                                        <i class="fa-solid fa-layer-group me-1"></i>
+                                        Variant
                                     </th>
                                     <th class="text-center">
                                         <i class="fa-solid fa-boxes me-1"></i>
@@ -118,9 +127,11 @@
                                 {
                                     @foreach (var item in Model)
                                     {
+                                        var variantSummary = PaperVariantCatalog.FormatVariantSummary(item);
                                         <tr class="align-middle">
                                             <td class="fw-semibold">@item.ItemName</td>
-                                            <td>@item.Category</td>
+                                            <td>@(item.CategoryNavigation?.CategoryName ?? item.Category)</td>
+                                            <td>@(string.IsNullOrWhiteSpace(variantSummary) ? "-" : variantSummary)</td>
                                             <td class="text-center">
                                                 <span class="badge bg-primary">@item.Quantity</span>
                                             </td>
@@ -145,7 +156,7 @@
                                 else
                                 {
                                     <tr>
-                                        <td colspan="7" class="text-center text-muted py-4">
+                                        <td colspan="8" class="text-center text-muted py-4">
                                             <i class="fa-solid fa-inbox me-2"></i>
                                             No inventory items found
                                         </td>

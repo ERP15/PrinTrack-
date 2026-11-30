@@ -1,4 +1,4 @@
-﻿@model SalesReportViewModel
+@model SalesReportViewModel
 @{
     Layout = null;
 }
@@ -286,7 +286,7 @@
                                 <td>
                                     @if (detail.Item != null)
                                     {
-                                        @detail.Item.ItemName
+                                        @PrintTrack.Services.PaperVariantCatalog.FormatDisplayName(detail.Item)
                                     }
                                     else
                                     {

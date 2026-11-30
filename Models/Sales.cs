@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -35,7 +35,27 @@ namespace PrintTrack.Models
         [StringLength(20)]
         public string PaymentStatus { get; set; } = "Unpaid"; // Default to "Unpaid"
 
+        [StringLength(20)]
+        public string ApprovalStatus { get; set; } = "Pending"; // Pending, Approved, Voided
+
+        public int? ApprovedByUserId { get; set; }
+
+        public DateTime? ApprovedAt { get; set; }
+
+        public User? ApprovedByUser { get; set; }
+
+        [StringLength(64)]
+        public string? IdempotencyKey { get; set; }
+
         public ICollection<SalesDetails> SalesDetails { get; set; }
+
+        public SaleReversal? Reversal { get; set; }
+
+        public ICollection<CreditPayment> CreditPayments { get; set; } = new List<CreditPayment>();
+
+        public ICollection<CreditAdjustment> CreditAdjustments { get; set; } = new List<CreditAdjustment>();
+
+        public ICollection<SaleCancellationRequest> CancellationRequests { get; set; } = new List<SaleCancellationRequest>();
 
     }
 }

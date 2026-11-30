@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
@@ -12,6 +12,7 @@ namespace PrintTrack.Services
     {
         Task<string> CallForecastAsync(object data);
         Task<string> BackupDatabaseAsync();
+        Task<string> VerifyRestoreAsync(string sqlFilePath, string? testDbName = null);
     }
 
     public class PythonApiClient : IPythonApiClient
@@ -31,8 +32,9 @@ namespace PrintTrack.Services
             _configuration = configuration;
             _logger = logger;
 
-            _pythonApiUrl = configuration["ForecastApi:BaseUrl"];
-            _apiKey = configuration["ForecastApi:ApiKey"];
+            _pythonApiUrl = (configuration["ForecastApi:BaseUrl"] ?? "http://127.0.0.1:5000/")
+                .TrimEnd('/') + "/";
+            _apiKey = configuration["ForecastApi:ApiKey"] ?? string.Empty;
         }
 
         private async Task<string> GetTokenAsync()
@@ -45,6 +47,13 @@ namespace PrintTrack.Services
 
             try
             {
+                if (string.IsNullOrWhiteSpace(_apiKey))
+                {
+                    throw new InvalidOperationException(
+                        "ForecastApi:ApiKey is missing. Set it to the PYTHON_API_KEY value from PythonAPI/.env."
+                    );
+                }
+
                 var requestBody = new { api_key = _apiKey };
                 var content = new StringContent(
                     JsonSerializer.Serialize(requestBody),
@@ -57,9 +66,21 @@ namespace PrintTrack.Services
                     content
                 );
 
-                response.EnsureSuccessStatusCode();
-
                 var jsonResponse = await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogError(
+                        "Python API token endpoint returned {StatusCode}: {Response}",
+                        (int)response.StatusCode,
+                        jsonResponse
+                    );
+                    throw new HttpRequestException(
+                        $"Token endpoint returned {(int)response.StatusCode}: {jsonResponse}",
+                        null,
+                        response.StatusCode
+                    );
+                }
+
                 using var jsonDocument = JsonDocument.Parse(jsonResponse);
 
                 _cachedToken = jsonDocument.RootElement
@@ -103,9 +124,13 @@ namespace PrintTrack.Services
                 request.Headers.Add("Authorization", $"Bearer {token}");
 
                 var response = await _httpClient.SendAsync(request);
-                response.EnsureSuccessStatusCode();
-
                 var result = await response.Content.ReadAsStringAsync();
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogError("Forecast API call failed with status code {StatusCode}: {Response}", (int)response.StatusCode, result);
+                    throw new Exception($"Forecast API call failed with status code {(int)response.StatusCode}: {result}");
+                }
                 _logger.LogInformation("Forecast API call successful");
                 return result;
             }
@@ -130,16 +155,65 @@ namespace PrintTrack.Services
                 request.Headers.Add("Authorization", $"Bearer {token}");
 
                 var response = await _httpClient.SendAsync(request);
-                response.EnsureSuccessStatusCode();
-
                 var result = await response.Content.ReadAsStringAsync();
-                _logger.LogInformation("Database backup API call successful");
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogError("Database backup API call failed with status {StatusCode}", (int)response.StatusCode);
+                }
+                else
+                {
+                    _logger.LogInformation("Database backup API call successful");
+                }
                 return result;
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Database backup API call failed");
                 throw new Exception("Failed to call backup API", ex);
+            }
+        }
+
+        public async Task<string> VerifyRestoreAsync(string sqlFilePath, string? testDbName = null)
+        {
+            try
+            {
+                var token = await GetTokenAsync();
+                var payload = new
+                {
+                    sql_file_path = sqlFilePath,
+                    test_db_name = testDbName
+                };
+
+                var request = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    $"{_pythonApiUrl}restore-verify"
+                )
+                {
+                    Content = new StringContent(
+                        JsonSerializer.Serialize(payload),
+                        Encoding.UTF8,
+                        "application/json"
+                    )
+                };
+
+                request.Headers.Add("Authorization", $"Bearer {token}");
+
+                var response = await _httpClient.SendAsync(request);
+                var result = await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogError("Restore verification API call failed with status {StatusCode}", (int)response.StatusCode);
+                }
+                else
+                {
+                    _logger.LogInformation("Restore verification API call successful");
+                }
+                return result;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Restore verification API call failed");
+                throw new Exception("Failed to call restore verification API", ex);
             }
         }
     }

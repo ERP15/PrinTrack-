@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -12,7 +12,7 @@ using System.Text;
 
 namespace PrintTrack.Controllers
 {
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Owner")]
     public class AnalyticsController : Controller
     {
         private readonly ApplicationDBContext _context;
@@ -168,7 +168,7 @@ namespace PrintTrack.Controllers
         private async Task<dynamic> CalculateKPIMetrics(DateTime startDate, DateTime endDate)
         {
             var salesInRange = _context.Sales
-                .Where(s => s.TransactionDate >= startDate && s.TransactionDate < endDate);
+                .Where(s => s.TransactionDate >= startDate && s.TransactionDate < endDate && !_context.SaleReversals.Any(r => r.OriginalSaleID == s.SaleID));
 
             var salesDetailsInRange = _context.SalesDetails
                 .Where(sd => salesInRange.Any(s => s.SaleID == sd.SaleID));
@@ -194,7 +194,7 @@ namespace PrintTrack.Controllers
         private async Task<List<Dictionary<string, object>>> GetSalesTrend(DateTime startDate, DateTime endDate)
         {
             var trend = await _context.Sales
-                .Where(s => s.TransactionDate >= startDate && s.TransactionDate < endDate)
+                .Where(s => s.TransactionDate >= startDate && s.TransactionDate < endDate && !_context.SaleReversals.Any(r => r.OriginalSaleID == s.SaleID))
                 .GroupBy(s => s.TransactionDate.Date)
                 .Select(g => new
                 {
@@ -216,7 +216,7 @@ namespace PrintTrack.Controllers
             var totalServices = await _context.SalesDetails
                 .Where(sd => _context.Sales.Any(s => s.SaleID == sd.SaleID &&
                        s.TransactionDate >= startDate &&
-                       s.TransactionDate < endDate))
+                       s.TransactionDate < endDate && !_context.SaleReversals.Any(r => r.OriginalSaleID == s.SaleID)))
                 .CountAsync();
 
             if (totalServices == 0)
@@ -225,7 +225,7 @@ namespace PrintTrack.Controllers
             var breakdown = await _context.SalesDetails
                 .Where(sd => _context.Sales.Any(s => s.SaleID == sd.SaleID &&
                        s.TransactionDate >= startDate &&
-                       s.TransactionDate < endDate))
+                       s.TransactionDate < endDate && !_context.SaleReversals.Any(r => r.OriginalSaleID == s.SaleID)))
                 .Where(sd => !string.IsNullOrEmpty(sd.ServiceType))
                 .GroupBy(sd => sd.ServiceType)
                 .Select(g => new
@@ -271,7 +271,7 @@ namespace PrintTrack.Controllers
         {
             var consumption = await _context.SalesDetails
                 .Where(sd => _context.Sales.Any(s => s.SaleID == sd.SaleID &&
-                       s.TransactionDate >= startDate && s.TransactionDate < endDate))
+                       s.TransactionDate >= startDate && s.TransactionDate < endDate && !_context.SaleReversals.Any(r => r.OriginalSaleID == s.SaleID)))
                 .Where(sd => sd.ItemID.HasValue)
                 .Join(_context.Inventory, sd => sd.ItemID, i => i.ItemID, (sd, i) => new { sd, i })
                 .GroupBy(x => x.i.ItemName)
@@ -309,7 +309,7 @@ namespace PrintTrack.Controllers
         {
             var topProducts = await _context.SalesDetails
                 .Where(sd => _context.Sales.Any(s => s.SaleID == sd.SaleID &&
-                       s.TransactionDate >= startDate && s.TransactionDate < endDate))
+                       s.TransactionDate >= startDate && s.TransactionDate < endDate && !_context.SaleReversals.Any(r => r.OriginalSaleID == s.SaleID)))
                 .Where(sd => sd.ItemID.HasValue && sd.ServiceType == null)
                 .Include(sd => sd.Item)
                 .ToListAsync();
@@ -341,7 +341,7 @@ namespace PrintTrack.Controllers
             var topServices = await _context.SalesDetails
                 .Where(sd => _context.Sales.Any(s => s.SaleID == sd.SaleID &&
                        s.TransactionDate >= startDate &&
-                       s.TransactionDate < endDate))
+                       s.TransactionDate < endDate && !_context.SaleReversals.Any(r => r.OriginalSaleID == s.SaleID)))
                 .Where(sd => !string.IsNullOrEmpty(sd.ServiceType))
                 .GroupBy(sd => sd.ServiceType)
                 .Select(g => new
@@ -361,6 +361,7 @@ namespace PrintTrack.Controllers
             try
             {
                 var salesData = await _context.Sales
+                    .Where(s => !_context.SaleReversals.Any(r => r.OriginalSaleID == s.SaleID))
                     .GroupBy(s => s.TransactionDate.Date)
                     .Select(g => new
                     {
@@ -416,7 +417,7 @@ namespace PrintTrack.Controllers
         public IActionResult TopProducts()
         {
             var topProducts = _context.SalesDetails
-                .Where(sd => sd.ItemID.HasValue && sd.ServiceType == null)
+                .Where(sd => sd.ItemID.HasValue && sd.ServiceType == null && !_context.SaleReversals.Any(r => r.OriginalSaleID == sd.SaleID))
                 .Include(sd => sd.Item)
                 .ToList()
                 .GroupBy(x => x.ItemID)

@@ -1,61 +1,62 @@
-﻿@model PrintTrack.Models.Inventory
-@using System.Text.Json
+@model PrintTrack.Models.Inventory
 
 @{
     ViewData["Title"] = "Edit Inventory Item";
+    var originalQuantity = ViewBag.OriginalQuantity is int origQty ? origQty : Model.Quantity;
 }
 
 <h2>Edit Inventory Item</h2>
 
-<form asp-action="Edit">
+<form asp-action="Edit" id="inventoryForm" data-auto-name="false">
     <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
     
     <input type="hidden" asp-for="ItemID" />
     <input type="hidden" asp-for="CategoryID" />
     <input type="hidden" asp-for="IsReorderLevelManuallySet" />
+    <input type="hidden" id="OriginalQuantity" name="originalQuantity" value="@originalQuantity" />
 
-    <div class="mb-3">
-        <label asp-for="ItemName">Item Name</label>
-        <input asp-for="ItemName" class="form-control" />
-        <span asp-validation-for="ItemName" class="text-danger"></span>
-    </div>
-
+    <!-- 1. Category (Read-only display) -->
     <div class="mb-3">
         <label>Category</label>
-        <input type="text" class="form-control" value="@Model.Category" disabled />
+        <input type="text"
+               id="FixedCategoryName"
+               class="form-control"
+               value="@Model.Category"
+               data-category-name="@Model.Category"
+               disabled />
     </div>
 
-    <div class="mb-3">
-        <label asp-for="Color">Color</label>
-        <select asp-for="Color" class="form-control">
-            <option value="">-- Select Color --</option>
-            <option>White</option>
-            <option>Yellow</option>
-            <option>Red</option>
-            <option>Green</option>
-            <option>Blue</option>
+    <!-- 2. Size: Dynamically filtered per category -->
+    <div class="mb-3" data-field="Size" style="display: none;">
+        <label asp-for="Size">Size <span class="text-danger">*</span></label>
+        <select asp-for="Size" id="Size" class="form-control" data-initial-value="@(Model.Size ?? "")">
+            <option value="">-- Select Size --</option>
         </select>
-        <span asp-validation-for="Color" class="text-danger"></span>
+        <span asp-validation-for="Size" class="text-danger"></span>
     </div>
 
-    <!-- DYNAMIC LAYER FIELD -->
+    <!-- 3. Layer: Visible for Carbonless Paper only -->
     <div class="mb-3" id="layerDiv" style="display: none;">
-        <label asp-for="Layer">Layer</label>
-        <select asp-for="Layer" id="LayerSelect" class="form-control">
+        <label asp-for="Layer">Layer <span class="text-danger">*</span></label>
+        <select asp-for="Layer" id="LayerSelect" class="form-control" data-initial-value="@(Model.Layer ?? "")">
             <option value="">-- Select Layer --</option>
         </select>
         <span asp-validation-for="Layer" class="text-danger"></span>
     </div>
 
-    <div class="mb-3">
-        <label asp-for="Size">Size</label>
-        <select asp-for="Size" class="form-control">
-            <option value="">-- Select Size --</option>
-            <option>Short</option>
-            <option>Medium</option>
-            <option>Long</option>
+    <!-- 4. Color: Visible for Bond Paper and Carbonless Paper (filtered by Layer) -->
+    <div class="mb-3" data-field="Color" style="display: none;">
+        <label asp-for="Color">Color <span class="text-danger">*</span></label>
+        <select asp-for="Color" id="Color" class="form-control" data-initial-value="@(Model.Color ?? "")">
+            <option value="">-- Select Color --</option>
         </select>
-        <span asp-validation-for="Size" class="text-danger"></span>
+        <span asp-validation-for="Color" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="ItemName">Item Name</label>
+        <input asp-for="ItemName" id="ItemName" class="form-control" />
+        <span asp-validation-for="ItemName" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
@@ -132,47 +133,8 @@
 
 @section Scripts {
     @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
-    @{
-		var layerData = ViewBag.LayerOptions as Dictionary<string, List<string>>;
-    }
     <script>
-        // Layer options passed from controller
-        var layerOptions = @Html.Raw(JsonSerializer.Serialize(layerData));
-        var categoryName = "@Model.Category";
-        var layerDiv = document.getElementById('layerDiv');
-        var layerSelect = document.getElementById('LayerSelect');
-
-        function initializeLayer() {
-            if (!layerDiv || !layerSelect) return;
-            
-            // Clear existing options
-            layerSelect.innerHTML = '<option value="">-- Select Layer --</option>';
-            
-            // Check if current category has layer options
-            if (layerOptions[categoryName] && layerOptions[categoryName].length > 0) {
-                // Show the layer div
-                layerDiv.style.display = 'block';
-                
-                // Add layer options
-                layerOptions[categoryName].forEach(function(layer) {
-                    var option = document.createElement('option');
-                    option.value = layer;
-                    option.textContent = layer;
-                    // Mark as selected if it matches current value
-                    if (layer === "@Model.Layer") {
-                        option.selected = true;
-                    }
-                    layerSelect.appendChild(option);
-                });
-            } else {
-                // Hide the layer div if no layers available
-                layerDiv.style.display = 'none';
-            }
-        }
-
-        // Initialize on page load
-        document.addEventListener('DOMContentLoaded', function() {
-            initializeLayer();
-        });
+        window.paperVariantCatalog = @Html.Raw(Json.Serialize(ViewBag.PaperVariantCatalog ?? new Dictionary<string, object>()));
     </script>
+    <script src="~/js/module/inventory-form.js"></script>
 }

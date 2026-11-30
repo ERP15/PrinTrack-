@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Sales Module";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
@@ -79,13 +79,6 @@
                             <option>Single Side</option>
                             <option>Back-to-Back</option>
                         </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">Paper Needed</label>
-                        <input type="text"
-                               id="paperNeeded"
-                               class="form-control"
-                               readonly />
                     </div>
                     <div class="col-md-2">
                         <label class="form-label">&nbsp;</label>
@@ -218,8 +211,12 @@
             </div>
 
             <!-- SAVE -->
-            <div class="text-end mt-4">
-                <button class="btn btn-success" id="saveTransaction">
+            <div class="text-end mt-4 d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary" id="cancelTransaction">
+                    <i class="fa-solid fa-xmark me-2"></i>
+                    Cancel
+                </button>
+                <button type="button" class="btn btn-success" id="saveTransaction">
                     <i class="fa-solid fa-floppy-disk me-2"></i>
                     Save Transaction
                 </button>

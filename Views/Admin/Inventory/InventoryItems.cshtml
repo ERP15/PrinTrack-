@@ -1,4 +1,5 @@
-﻿@model IEnumerable<PrintTrack.Models.Inventory>
+@model IEnumerable<PrintTrack.Models.Inventory>
+@using PrintTrack.Services
 @{
     ViewData["Title"] = "Inventory Items";
 }
@@ -12,6 +13,15 @@
                 <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2 mb-3" role="alert">
                     <i class="fa-solid fa-circle-check"></i>
                     <span>@TempData["SuccessMessage"]</span>
+                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            }
+
+            @if (TempData["ErrorMessage"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 mb-3" role="alert">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <span>@TempData["ErrorMessage"]</span>
                     <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             }
@@ -32,6 +42,7 @@
                                 <tr>
                                     <th>Item Name</th>
                                     <th>Category</th>
+                                    <th>Variant (Size / Layer / Color)</th>
                                     <th>Quantity</th>
                                     <th>Unit Price</th>
                                     <th>Status</th>
@@ -42,11 +53,14 @@
                             <tbody>
                                 @foreach (var item in Model)
                                 {
+                                    var variantSummary = PaperVariantCatalog.FormatVariantSummary(item);
+                                    var displayName = PaperVariantCatalog.FormatDisplayName(item);
                                     <tr>
                                         <td>@item.ItemName</td>
-                                        <td>@item.Category</td>
+                                        <td>@(item.CategoryNavigation?.CategoryName ?? item.Category)</td>
+                                        <td>@(string.IsNullOrWhiteSpace(variantSummary) ? "-" : variantSummary)</td>
                                         <td>@item.Quantity</td>
-                                        <td>@item.UnitPrice</td>
+                                        <td>@item.UnitPrice.ToString("N2")</td>
                                         <td>@item.Status</td>
 
                                         <td>
@@ -59,8 +73,9 @@
                                             <button type="button"
                                                     class="btn btn-danger btn-delete-item"
                                                     data-item-id="@item.ItemID"
-                                                    data-item-name="@item.ItemName"
-                                                    data-item-category="@item.Category"
+                                                    data-item-name="@displayName"
+                                                    data-item-category="@(item.CategoryNavigation?.CategoryName ?? item.Category)"
+                                                    data-item-variant="@variantSummary"
                                                     data-item-quantity="@item.Quantity"
                                                     data-item-price="@item.UnitPrice">
                                                 <i class="fa-solid fa-trash-can me-1"></i> Delete
@@ -114,6 +129,10 @@
                     <div class="text-muted" style="font-size:13px;">
                         <i class="fa-solid fa-tag me-1"></i>
                         Category: <span id="modalItemCategory"></span>
+                    </div>
+                    <div class="text-muted mt-1" style="font-size:13px;" id="modalItemVariantRow">
+                        <i class="fa-solid fa-layer-group me-1"></i>
+                        Variant: <span id="modalItemVariant"></span>
                     </div>
                     <div class="text-muted mt-1" style="font-size:13px;">
                         <i class="fa-solid fa-cubes me-1"></i>
@@ -169,15 +188,21 @@
                 var itemId       = this.dataset.itemId;
                 var itemName     = this.dataset.itemName;
                 var itemCategory = this.dataset.itemCategory;
+                var itemVariant  = this.dataset.itemVariant;
                 var itemQty      = this.dataset.itemQuantity;
                 var itemPrice    = this.dataset.itemPrice;
 
                 // Point the form at the correct delete URL
-                form.action = '/Inventory/DeleteConfirmed/' + itemId;
+                form.action = '/Inventory/Delete/' + itemId;
 
                 // Fill the info box
                 document.getElementById('modalItemName').textContent       = itemName;
-                document.getElementById('modalItemCategory').textContent   = itemCategory || '—';
+                document.getElementById('modalItemCategory').textContent   = itemCategory || '-';
+                var variantRow = document.getElementById('modalItemVariantRow');
+                if (variantRow) {
+                    variantRow.style.display = itemVariant ? 'block' : 'none';
+                    document.getElementById('modalItemVariant').textContent = itemVariant || '-';
+                }
                 document.getElementById('modalItemQuantity').textContent   = itemQty;
                 document.getElementById('modalItemPrice').textContent      = parseFloat(itemPrice).toLocaleString('en-PH', { minimumFractionDigits: 2 });
                 document.getElementById('modalItemNameInline').textContent = itemName;

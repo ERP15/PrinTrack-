@@ -27,6 +27,13 @@ namespace PrintTrack.Models
 
         public bool IsMFARequired { get; set; } = true;    
         public bool MustChangePassword { get; set; }
+
+        /// <summary>
+        /// False means the account is deactivated. Inactive accounts cannot log in
+        /// and any existing session is terminated on the next request.
+        /// </summary>
+        public bool IsActive { get; set; } = true;
+
         public MFASettings? MFASettings { get; set; }
 
     }

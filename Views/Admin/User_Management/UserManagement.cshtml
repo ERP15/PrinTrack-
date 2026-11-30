@@ -38,7 +38,8 @@
             <th>Username</th>
             <th>Email</th>
             <th>Role</th>
-            <th width="200">Actions</th>
+            <th>Status</th>
+            <th width="260">Actions</th>
         </tr>
     </thead>
 
@@ -50,6 +51,16 @@
                 <td>@user.username</td>
                 <td>@user.user_email</td>
                 <td>@user.user_role</td>
+                <td>
+                    @if (user.IsActive)
+                    {
+                        <span class="badge bg-success">Active</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-danger">Inactive</span>
+                    }
+                </td>
 
                 <td>
                     <a asp-action="EditUser"
@@ -57,6 +68,21 @@
                        class="btn btn-warning btn-sm">
                         Edit
                     </a>
+
+                    <button type="button"
+                            class="btn btn-sm @(user.IsActive ? "btn-secondary" : "btn-success") btn-toggle-user"
+                            data-user-id="@user.Id"
+                            data-user-name="@user.username"
+                            data-is-active="@user.IsActive.ToString().ToLower()">
+                        @if (user.IsActive)
+                        {
+                            <i class="fa-solid fa-user-slash me-1"></i><text>Deactivate</text>
+                        }
+                        else
+                        {
+                            <i class="fa-solid fa-user-check me-1"></i><text>Activate</text>
+                        }
+                    </button>
 
                     <button type="button"
                             class="btn btn-danger btn-sm btn-delete-user"
@@ -71,6 +97,67 @@
         }
     </tbody>
 </table>
+
+<!-- Toggle Active/Inactive Modal -->
+<div class="modal fade"
+     id="toggleUserModal"
+     tabindex="-1"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="toggleUserModalTitle"
+     data-bs-backdrop="true"
+     data-bs-keyboard="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content text-center"
+             style="border-radius:16px; border-top:4px solid var(--sidebar-bg-start); overflow:hidden;">
+            <div class="modal-body py-5 px-4">
+
+                <div class="mb-4" id="toggleModalIcon" style="font-size:56px; color:var(--sidebar-bg-start);">
+                    <i class="fa-solid fa-user-slash"></i>
+                </div>
+
+                <h4 class="fw-bold mb-1" id="toggleUserModalTitle"
+                    style="color:var(--sidebar-bg-start);">
+                    <span id="toggleModalTitle">Deactivate User</span>
+                </h4>
+                <p class="text-muted mb-4" id="toggleModalSubtitle">
+                    The user will not be able to log in while inactive.
+                </p>
+
+                <div class="mb-4 p-3 rounded text-start" style="background:var(--primary-light);">
+                    <div class="fw-semibold" style="color:var(--text-main); font-size:15px;">
+                        <i class="fa-solid fa-user me-2" style="color:var(--primary-color);"></i>
+                        <span id="toggleModalUserName"></span>
+                    </div>
+                </div>
+
+                <p class="mb-4" style="color:var(--text-main);">
+                    <span id="toggleModalConfirmText">Are you sure you want to deactivate</span>
+                    <strong id="toggleModalUserNameInline"></strong>?
+                </p>
+
+                <form id="toggleUserForm" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="d-flex gap-3 justify-content-center">
+                        <button type="submit"
+                                id="confirmToggleBtn"
+                                class="btn btn-secondary px-4">
+                            <i class="fa-solid fa-user-slash me-1" id="toggleBtnIcon"></i>
+                            <span id="toggleBtnLabel">Deactivate</span>
+                        </button>
+                        <button type="button"
+                                id="cancelToggleBtn"
+                                class="btn btn-secondary px-4"
+                                data-bs-dismiss="modal">
+                            <i class="fa-solid fa-xmark me-1"></i> Cancel
+                        </button>
+                    </div>
+                </form>
+
+            </div>
+        </div>
+    </div>
+</div>
 
 <!-- Delete User Modal -->
 <div class="modal fade"
@@ -149,6 +236,60 @@
     (function () {
         'use strict';
 
+        /* ---- Toggle Active/Inactive ---- */
+        var toggleModal      = document.getElementById('toggleUserModal');
+        var bsToggleModal    = new bootstrap.Modal(toggleModal);
+        var toggleForm       = document.getElementById('toggleUserForm');
+        var confirmToggleBtn = document.getElementById('confirmToggleBtn');
+        var cancelToggleBtn  = document.getElementById('cancelToggleBtn');
+
+        document.querySelectorAll('.btn-toggle-user').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var userId   = this.dataset.userId;
+                var userName = this.dataset.userName;
+                var isActive = this.dataset.isActive === 'true';
+
+                toggleForm.action = '/Admin/ToggleUserActive/' + userId;
+
+                document.getElementById('toggleModalUserName').textContent       = userName;
+                document.getElementById('toggleModalUserNameInline').textContent = userName;
+
+                if (isActive) {
+                    // Deactivate flow
+                    document.getElementById('toggleModalIcon').innerHTML        = '<i class="fa-solid fa-user-slash"></i>';
+                    document.getElementById('toggleModalTitle').textContent     = 'Deactivate User';
+                    document.getElementById('toggleModalSubtitle').textContent  = 'The user will not be able to log in while inactive.';
+                    document.getElementById('toggleModalConfirmText').textContent = 'Are you sure you want to deactivate';
+                    document.getElementById('toggleBtnIcon').className          = 'fa-solid fa-user-slash me-1';
+                    document.getElementById('toggleBtnLabel').textContent       = 'Deactivate';
+                    confirmToggleBtn.className = 'btn btn-danger px-4';
+                } else {
+                    // Activate flow
+                    document.getElementById('toggleModalIcon').innerHTML        = '<i class="fa-solid fa-user-check"></i>';
+                    document.getElementById('toggleModalTitle').textContent     = 'Activate User';
+                    document.getElementById('toggleModalSubtitle').textContent  = 'The user will be able to log in again.';
+                    document.getElementById('toggleModalConfirmText').textContent = 'Are you sure you want to activate';
+                    document.getElementById('toggleBtnIcon').className          = 'fa-solid fa-user-check me-1';
+                    document.getElementById('toggleBtnLabel').textContent       = 'Activate';
+                    confirmToggleBtn.className = 'btn btn-success px-4';
+                }
+
+                confirmToggleBtn.disabled = false;
+
+                bsToggleModal.show();
+            });
+        });
+
+        toggleForm.addEventListener('submit', function () {
+            confirmToggleBtn.disabled = true;
+            confirmToggleBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving\u2026';
+        });
+
+        toggleModal.addEventListener('shown.bs.modal', function () {
+            cancelToggleBtn.focus();
+        });
+
+        /* ---- Delete ---- */
         var modal      = document.getElementById('deleteUserModal');
         var bsModal    = new bootstrap.Modal(modal);
         var form       = document.getElementById('deleteUserForm');

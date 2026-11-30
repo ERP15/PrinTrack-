@@ -1,4 +1,4 @@
-﻿// Credit Collections - Update Payment Status
+// Credit Collections - Update Payment Status
 const CreditCollectionsModule = (function () {
     function initialize() {
         $(document).ready(function () {
@@ -8,14 +8,40 @@ const CreditCollectionsModule = (function () {
                 const saleId = $(this).data('sale-id');
                 const newStatus = $(this).data('status');
                 const $button = $(this);
+                const originalHtml = $button.html();
 
                 if (!saleId || !newStatus) {
                     alert('Invalid sale ID or status');
                     return;
                 }
 
-                if (!confirm(`Are you sure you want to mark this sale as ${newStatus}?`)) {
-                    return;
+                let paymentAmount = null;
+                if (newStatus === 'Partial') {
+                    const input = prompt('Enter partial payment amount (₱):');
+                    if (input === null) {
+                        return;
+                    }
+
+                    paymentAmount = parseFloat(input.trim());
+                    if (!Number.isFinite(paymentAmount) || paymentAmount <= 0) {
+                        alert('Please enter a valid payment amount greater than 0.');
+                        return;
+                    }
+                } else {
+                    if (!confirm(`Are you sure you want to mark this sale as ${newStatus}?`)) {
+                        return;
+                    }
+                }
+
+                const token = $('input[name="__RequestVerificationToken"]').val();
+                const postData = {
+                    __RequestVerificationToken: token,
+                    SaleID: saleId,
+                    status: newStatus
+                };
+
+                if (paymentAmount !== null) {
+                    postData.amount = paymentAmount;
                 }
 
                 $button.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin"></i> Updating...');
@@ -24,12 +50,9 @@ const CreditCollectionsModule = (function () {
                     url: '/Admin/UpdateCreditCollectionStatus',
                     type: 'POST',
                     dataType: 'json',
-                    data: {
-                        saleId: saleId,
-                        status: newStatus
-                    },
+                    data: postData,
                     headers: {
-                        'X-CSRF-TOKEN': $('input[name="__RequestVerificationToken"]').val()
+                        'RequestVerificationToken': token
                     },
                     success: function (response) {
                         if (response.success) {
@@ -37,13 +60,14 @@ const CreditCollectionsModule = (function () {
                             location.reload();
                         } else {
                             alert('Error: ' + response.message);
-                            $button.prop('disabled', false).html('<i class="fa-solid fa-' + (newStatus === 'Partial' ? 'hourglass-half' : 'check') + '"></i> ' + newStatus);
+                            $button.prop('disabled', false).html(originalHtml);
                         }
                     },
                     error: function (xhr, status, error) {
                         console.error('AJAX Error:', error);
-                        alert('An error occurred while updating the status.');
-                        $button.prop('disabled', false).html('<i class="fa-solid fa-' + (newStatus === 'Partial' ? 'hourglass-half' : 'check') + '"></i> ' + newStatus);
+                        const message = xhr.responseJSON?.message || 'An error occurred while updating the status.';
+                        alert(message);
+                        $button.prop('disabled', false).html(originalHtml);
                     }
                 });
             });

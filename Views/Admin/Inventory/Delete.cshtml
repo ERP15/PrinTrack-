@@ -1,4 +1,9 @@
-﻿@model PrintTrack.Models.Inventory
+@model PrintTrack.Models.Inventory
+@using PrintTrack.Services
+@{
+    var variantSummary = PaperVariantCatalog.FormatVariantSummary(Model);
+    var displayName = PaperVariantCatalog.FormatDisplayName(Model);
+}
 
 <div class="container-fluid mt-4">
     <div class="row justify-content-center">
@@ -18,15 +23,15 @@
                     <div class="mb-4 p-3 rounded" style="background: var(--primary-light);">
                         <div class="fw-semibold" style="color: var(--text-main); font-size: 15px;">
                             <i class="fa-solid fa-box me-2" style="color: var(--primary-color);"></i>
-                            @Model.ItemName
+                            @displayName
                         </div>
                         @if (!string.IsNullOrEmpty(Model.Category))
                         {
                             <div class="text-muted mt-1" style="font-size: 13px;">
                                 <i class="fa-solid fa-tag me-1"></i> @Model.Category
-                                @if (!string.IsNullOrEmpty(Model.Size))
+                                @if (!string.IsNullOrEmpty(variantSummary))
                                 {
-                                    <span class="ms-2"><i class="fa-solid fa-ruler me-1"></i>@Model.Size</span>
+                                    <span class="ms-2"><i class="fa-solid fa-layer-group me-1"></i>@variantSummary</span>
                                 }
                             </div>
                         }
@@ -37,7 +42,7 @@
                     </div>
 
                     <p class="mb-4" style="color: var(--text-main);">
-                        Are you sure you want to delete <strong>@Model.ItemName</strong>?
+                        Are you sure you want to delete <strong>@displayName</strong>?
                     </p>
 
                     <form asp-action="Delete" method="post">
