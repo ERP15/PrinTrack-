@@ -37,7 +37,7 @@
         <div class="col-md-3">
             <div class="stat-card">
                 <div class="stat-icon"><i class="fa-solid fa-peso-sign"></i></div>
-                <div class="stat-number">?@ViewBag.TotalSales</div>
+                <div class="stat-number">₱@ViewBag.TotalSales</div>
                 <div class="stat-label">Total Sales</div>
             </div>
         </div>
@@ -51,14 +51,14 @@
         <div class="col-md-3">
             <div class="stat-card warning">
                 <div class="stat-icon"><i class="fa-solid fa-chart-column"></i></div>
-                <div class="stat-number">?@ViewBag.AverageSale</div>
+                <div class="stat-number">₱@ViewBag.AverageSale</div>
                 <div class="stat-label">Average Sale</div>
             </div>
         </div>
         <div class="col-md-3">
             <div class="stat-card">
                 <div class="stat-icon"><i class="fa-solid fa-calendar-day"></i></div>
-                <div class="stat-number">?@ViewBag.TodaySales</div>
+                <div class="stat-number">₱@ViewBag.TodaySales</div>
                 <div class="stat-label">Today's Sales</div>
             </div>
         </div>
@@ -69,7 +69,7 @@
         <div class="col-md-4">
             <div class="stat-card success">
                 <div class="stat-icon"><i class="fa-solid fa-money-bill-wave"></i></div>
-                <div class="stat-number">?@ViewBag.CashSales</div>
+                <div class="stat-number">₱@ViewBag.CashSales</div>
                 <div class="stat-label">Cash Sales</div>
                 <div class="stat-sub">@ViewBag.CashTransactions</div>
             </div>
@@ -77,7 +77,7 @@
         <div class="col-md-4">
             <div class="stat-card">
                 <div class="stat-icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
-                <div class="stat-number">?@ViewBag.GCashSales</div>
+                <div class="stat-number">₱@ViewBag.GCashSales</div>
                 <div class="stat-label">GCash Sales</div>
                 <div class="stat-sub">@ViewBag.GCashTransactions</div>
             </div>
@@ -85,7 +85,7 @@
         <div class="col-md-4">
             <div class="stat-card warning">
                 <div class="stat-icon"><i class="fa-solid fa-credit-card"></i></div>
-                <div class="stat-number">?@ViewBag.CreditSales</div>
+                <div class="stat-number">₱@ViewBag.CreditSales</div>
                 <div class="stat-label">Credit Sales</div>
                 <div class="stat-sub">@ViewBag.CreditTransactions</div>
             </div>
@@ -287,7 +287,7 @@
                                             }
                                         </td>
                                         <td>@sale.TransactionDate.ToString("MMM dd, yyyy HH:mm")</td>
-                                        <td>?@sale.TotalAmount.ToString("N2")</td>
+                                        <td>₱@sale.TotalAmount.ToString("N2")</td>
                                         <td>
                                             @if (sale.PaymentMethod == "Cash")
                                             {
@@ -305,35 +305,17 @@
                                         <td>@(sale.ClientName ?? "-")</td>
                                         <td>@(sale.DueDate?.ToString("MMM dd, yyyy") ?? "-")</td>
                                         <td>
-                                            @if (sale.Reversal != null)
+                                            @if (sale.Reversal != null || string.Equals(sale.ApprovalStatus, "Voided", StringComparison.OrdinalIgnoreCase))
                                             {
                                                 <span class="badge bg-dark">Voided</span>
                                             }
-                                            else if (sale.PaymentStatus == "Pending" ||
-                                                     (!string.Equals(sale.ApprovalStatus, "Approved", StringComparison.OrdinalIgnoreCase) &&
-                                                      !string.Equals(sale.PaymentMethod, "Credit", StringComparison.OrdinalIgnoreCase)))
+                                            else if (sale.CancellationRequests?.Any(r => r.Status == "Pending") == true)
                                             {
-                                                <span class="badge bg-warning text-dark">Pending</span>
-                                            }
-                                            else if (sale.PaymentStatus == "Paid")
-                                            {
-                                                <span class="badge bg-success">Paid</span>
-                                            }
-                                            else if (sale.PaymentStatus == "Partial")
-                                            {
-                                                <span class="badge bg-warning">Partial</span>
-                                            }
-                                            else if (sale.PaymentStatus == "Written Off")
-                                            {
-                                                <span class="badge bg-secondary">Written Off</span>
-                                            }
-                                            else if (sale.PaymentStatus == "Adjusted")
-                                            {
-                                                <span class="badge bg-info">Adjusted</span>
+                                                <span class="badge bg-warning text-dark">Cancellation Pending</span>
                                             }
                                             else
                                             {
-                                                <span class="badge bg-danger">@sale.PaymentStatus</span>
+                                                <span class="badge bg-success">Approved</span>
                                             }
                                         </td>
                                         <td>@sale.ProcessedByUser?.username</td>

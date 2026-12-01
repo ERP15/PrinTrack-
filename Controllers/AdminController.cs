@@ -22,6 +22,18 @@ namespace PrintTrack.Controllers
             _context = context;
         }
 
+        private static bool IsVoidedOrCancelled(Sales sale)
+        {
+            return sale.Reversal != null
+                || string.Equals(sale.ApprovalStatus, "Voided", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private IQueryable<Sales> GetValidSalesQuery()
+        {
+            return _context.Sales
+                .Where(s => s.Reversal == null && (s.ApprovalStatus == null || s.ApprovalStatus != "Voided"));
+        }
+
         public IActionResult Dashboard()
         {
             var allInventory = _context.Inventory.Include(i => i.CategoryNavigation).ToList();
@@ -33,7 +45,7 @@ namespace PrintTrack.Controllers
                 .Include(s => s.Reversal)
                 .Include(s => s.CreditPayments)
                 .Include(s => s.CreditAdjustments)
-                .Where(s => s.PaymentMethod == "Credit" && s.Reversal == null)
+                .Where(s => s.PaymentMethod == "Credit" && s.Reversal == null && (s.ApprovalStatus == null || s.ApprovalStatus != "Voided"))
                 .ToList();
 
             var creditBalances = creditSales.ToDictionary(
@@ -59,11 +71,19 @@ namespace PrintTrack.Controllers
             var dashboardData = new
             {
                 TotalInventoryValue = allInventory.Sum(i => i.Quantity * i.UnitPrice),
+                TotalSales = _context.Sales
+                    .Include(s => s.ProcessedByUser)
+                    .Include(s => s.Reversal)
+                    .AsNoTracking()
+                    .ToList()
+                    .Where(s => !IsVoidedOrCancelled(s))
+                    .Sum(s => s.TotalAmount),
                 TotalItems = allInventory.Sum(i => i.Quantity),
                 LowStockItems = allInventory.Count(i => (i.Status ?? "Active") == "Low Stock"),
                 ActiveItems = allInventory.Count(i => (i.Status ?? "Active") == "Active"),
                 RecentSales = _context.Sales
                                     .Include(s => s.ProcessedByUser)
+                                    .Include(s => s.Reversal)
                                     .OrderByDescending(s => s.TransactionDate)
                                     .Take(10)
                                     .Select(s => new
@@ -72,6 +92,8 @@ namespace PrintTrack.Controllers
                                         s.TransactionDate,
                                         s.TotalAmount,
                                         PaymentMethod = s.PaymentMethod ?? "(unknown)",
+                                        IsVoided = s.Reversal != null || s.ApprovalStatus == "Voided",
+                                        PaymentStatus = s.PaymentStatus ?? "Unpaid",
                                         ProcessedByUsername = s.ProcessedByUser.username ?? "Unknown"
                                     }).ToList(),
                 LowStockList = allInventory.Where(i => (i.Status ?? "Active") == "Low Stock").Take(5).ToList(),
@@ -157,6 +179,45 @@ namespace PrintTrack.Controllers
                                .OrderByDescending(s => s.TransactionDate)
                                .ToList();
 
+            var validSales = salesReports.Where(s => !IsVoidedOrCancelled(s)).ToList();
+            var today = DateTime.Today;
+
+            var totalSales = validSales.Sum(s => s.TotalAmount);
+            var transactionCount = validSales.Count;
+            var averageSale = transactionCount > 0 ? totalSales / transactionCount : 0m;
+            var todaysSales = validSales
+                .Where(s => s.TransactionDate.Date == today)
+                .Sum(s => s.TotalAmount);
+
+            var cashSales = validSales
+                .Where(s => string.Equals(s.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase))
+                .Sum(s => s.TotalAmount);
+            var gcashSales = validSales
+                .Where(s => string.Equals(s.PaymentMethod, "GCash", StringComparison.OrdinalIgnoreCase))
+                .Sum(s => s.TotalAmount);
+            var creditSales = validSales
+                .Where(s => string.Equals(s.PaymentMethod, "Credit", StringComparison.OrdinalIgnoreCase))
+                .Sum(s => s.TotalAmount);
+
+            var cashTransactions = validSales
+                .Count(s => string.Equals(s.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase));
+            var gcashTransactions = validSales
+                .Count(s => string.Equals(s.PaymentMethod, "GCash", StringComparison.OrdinalIgnoreCase));
+            var creditTransactions = validSales
+                .Count(s => string.Equals(s.PaymentMethod, "Credit", StringComparison.OrdinalIgnoreCase));
+
+            ViewBag.TotalSales = totalSales.ToString("N2");
+            ViewBag.TransactionCount = transactionCount;
+            ViewBag.AverageSale = averageSale.ToString("N2");
+            ViewBag.TodaySales = todaysSales.ToString("N2");
+
+            ViewBag.CashSales = cashSales.ToString("N2");
+            ViewBag.GCashSales = gcashSales.ToString("N2");
+            ViewBag.CreditSales = creditSales.ToString("N2");
+            ViewBag.CashTransactions = $"{cashTransactions} transactions";
+            ViewBag.GCashTransactions = $"{gcashTransactions} transactions";
+            ViewBag.CreditTransactions = $"{creditTransactions} transactions";
+
             ViewBag.StartDate = startDate;
             ViewBag.EndDate = endDate;
             ViewBag.PaymentMethod = paymentMethod ?? "";
@@ -196,7 +257,7 @@ namespace PrintTrack.Controllers
             }
 
             var salesReports = querySalesPDF
-                .Where(s => s.Reversal == null && s.ApprovalStatus == "Approved")
+                .Where(s => s.Reversal == null && (s.ApprovalStatus == null || s.ApprovalStatus != "Voided"))
                 .OrderByDescending(s => s.TransactionDate)
                 .ToList();
 
@@ -1199,7 +1260,7 @@ namespace PrintTrack.Controllers
             }
 
             var sales = await querySales
-                .Where(s => s.Reversal == null && s.ApprovalStatus == "Approved")
+                .Where(s => s.Reversal == null && (s.ApprovalStatus == null || s.ApprovalStatus != "Voided"))
                 .OrderByDescending(s => s.TransactionDate)
                 .ToListAsync();
 
@@ -1274,7 +1335,7 @@ namespace PrintTrack.Controllers
             }
 
             var sales = await querySales
-                .Where(s => s.Reversal == null && s.ApprovalStatus == "Approved")
+                .Where(s => s.Reversal == null && (s.ApprovalStatus == null || s.ApprovalStatus != "Voided"))
                 .OrderByDescending(s => s.TransactionDate)
                 .ToListAsync();
 

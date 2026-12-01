@@ -4,104 +4,163 @@
     ViewData["Title"] = "Sales Reports";
 }
 
-<h2 class="fw-bold">Sales Reports</h2>
+<div class="container-fluid mt-4">
+    <!-- Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">
+                <i class="fa-solid fa-chart-line text-success"></i>
+                Sales Reports
+            </h2>
+            <p class="text-muted mb-0">
+                Monitor overall sales transactions and generate reports.
+            </p>
+        </div>
 
-<div class="container mb-4">
-    <div class="row justify-content-center">
-        <div class="col-lg-8">
-            <div class="card shadow-sm">
-                <div class="card-body">
-                    <form method="get" id="filterForm" class="row g-3" action="@Url.Action("SalesReports", "Admin")">
-                        <div class="col-md-4">
-                            <label class="form-label">Start Date</label>
-                            <input type="date"
-                                   id="startDate"
-                                   name="startDate"
-                                   value="@(ViewBag.StartDate != null ? ((DateTime)ViewBag.StartDate).ToString("yyyy-MM-dd") : "")"
-                                   class="form-control" />
-                        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" id="exportPdfBtn" class="btn btn-danger">
+                <i class="fa-solid fa-file-pdf me-1"></i>
+                Export to PDF
+            </button>
+            <a href="@Url.Action("ExportSalesToExcel", "Admin", new { startDate = ViewBag.StartDate?.ToString("yyyy-MM-dd"), endDate = ViewBag.EndDate?.ToString("yyyy-MM-dd"), paymentMethod = ViewBag.PaymentMethod })"
+               class="btn btn-success">
+                <i class="fa-solid fa-file-excel me-1"></i>
+                Export to Excel
+            </a>
+            <a href="@Url.Action("ExportSalesToCsv", "Admin", new { startDate = ViewBag.StartDate?.ToString("yyyy-MM-dd"), endDate = ViewBag.EndDate?.ToString("yyyy-MM-dd"), paymentMethod = ViewBag.PaymentMethod })"
+               class="btn btn-success">
+                <i class="fa-solid fa-file-csv me-1"></i>
+                Export to CSV
+            </a>
+        </div>
+    </div>
+</div>
 
-                        <div class="col-md-4">
-                            <label class="form-label">End Date</label>
-                            <input type="date"
-                                   id="endDate"
-                                   name="endDate"
-                                   value="@(ViewBag.EndDate != null ? ((DateTime)ViewBag.EndDate).ToString("yyyy-MM-dd") : "")"
-                                   class="form-control" />
-                        </div>
+<div class="container-fluid mb-4">
+    <!-- Statistics -->
+    <div class="row mt-4">
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fa-solid fa-peso-sign"></i></div>
+                <div class="stat-number">₱@ViewBag.TotalSales</div>
+                <div class="stat-label">Total Sales</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card success">
+                <div class="stat-icon"><i class="fa-solid fa-receipt"></i></div>
+                <div class="stat-number">@ViewBag.TransactionCount</div>
+                <div class="stat-label">Transactions</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card warning">
+                <div class="stat-icon"><i class="fa-solid fa-chart-column"></i></div>
+                <div class="stat-number">₱@ViewBag.AverageSale</div>
+                <div class="stat-label">Average Sale</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fa-solid fa-calendar-day"></i></div>
+                <div class="stat-number">₱@ViewBag.TodaySales</div>
+                <div class="stat-label">Today's Sales</div>
+            </div>
+        </div>
+    </div>
 
-                        <div class="col-md-4">
-                            <label class="form-label">Payment Method</label>
-                            <select name="paymentMethod" id="paymentMethod" class="form-control">
-                                @{
-                                    var selectedMethod = ViewBag.PaymentMethod?.ToString() ?? "";
-                                }
-                                @if (string.IsNullOrEmpty(selectedMethod))
-                                {
-                                    <option value="" selected>All Payment Methods</option>
-                                    <option value="Cash">Cash</option>
-                                    <option value="GCash">GCash</option>
-                                    <option value="Credit">Credit</option>
-                                }
-                                else if (selectedMethod == "Cash")
-                                {
-                                    <option value="">All Payment Methods</option>
-                                    <option value="Cash" selected>Cash</option>
-                                    <option value="GCash">GCash</option>
-                                    <option value="Credit">Credit</option>
-                                }
-                                else if (selectedMethod == "GCash")
-                                {
-                                    <option value="">All Payment Methods</option>
-                                    <option value="Cash">Cash</option>
-                                    <option value="GCash" selected>GCash</option>
-                                    <option value="Credit">Credit</option>
-                                }
-                                else if (selectedMethod == "Credit")
-                                {
-                                    <option value="">All Payment Methods</option>
-                                    <option value="Cash">Cash</option>
-                                    <option value="GCash">GCash</option>
-                                    <option value="Credit" selected>Credit</option>
-                                }
-                            </select>
-                        </div>
+    <!-- Payment Method Summary -->
+    <div class="row mt-4">
+        <div class="col-md-4">
+            <div class="stat-card success">
+                <div class="stat-icon"><i class="fa-solid fa-money-bill-wave"></i></div>
+                <div class="stat-number">₱@ViewBag.CashSales</div>
+                <div class="stat-label">Cash Sales</div>
+                <div class="stat-sub">@ViewBag.CashTransactions</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="stat-card">
+                <div class="stat-icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
+                <div class="stat-number">₱@ViewBag.GCashSales</div>
+                <div class="stat-label">GCash Sales</div>
+                <div class="stat-sub">@ViewBag.GCashTransactions</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="stat-card warning">
+                <div class="stat-icon"><i class="fa-solid fa-credit-card"></i></div>
+                <div class="stat-number">₱@ViewBag.CreditSales</div>
+                <div class="stat-label">Credit Sales</div>
+                <div class="stat-sub">@ViewBag.CreditTransactions</div>
+            </div>
+        </div>
+    </div>
+</div>
 
-                        <div class="col-md-6 d-grid">
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fa-solid fa-filter me-1"></i>
-                                Filter
-                            </button>
-                        </div>
+<div class="container-fluid mb-4">
+    <!-- Filter -->
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white">
+            <h5 class="mb-0">
+                <i class="fa-solid fa-filter text-success"></i>
+                Filter Sales
+            </h5>
+        </div>
 
-                        <div class="col-md-6 d-grid">
-                            <button type="button" id="exportPdfBtn" class="btn btn-danger">
-                                <i class="fa-solid fa-file-pdf me-1"></i>
-                                Export To PDF
-                            </button>
-                        </div>
+        <div class="card-body">
+            @{
+                var selectedMethod = ViewBag.PaymentMethod?.ToString() ?? "";
+            }
 
-                        <div class="col-md-6 d-grid">
-                            <a href="@Url.Action("ExportSalesToExcel", "Admin", new { startDate = ViewBag.StartDate?.ToString("yyyy-MM-dd"), endDate = ViewBag.EndDate?.ToString("yyyy-MM-dd"), paymentMethod = ViewBag.PaymentMethod })" 
-                               class="btn btn-success">
-                                <i class="fa-solid fa-file-excel me-1"></i>
-                                Export to Excel
-                            </a>
-                        </div>
+            <form method="get"
+                  id="filterForm"
+                  action="@Url.Action("SalesReports", "Admin")">
 
-                        <div class="col-md-6 d-grid">
-                            <a href="@Url.Action("ExportSalesToCsv", "Admin", new { startDate = ViewBag.StartDate?.ToString("yyyy-MM-dd"), endDate = ViewBag.EndDate?.ToString("yyyy-MM-dd"), paymentMethod = ViewBag.PaymentMethod })" 
-                               class="btn btn-success">
-                                <i class="fa-solid fa-file-csv me-1"></i>
-                                Export to CSV
-                            </a>
-                        </div>
-                    </form>
-                </div> <!-- /.card-body -->
-            </div> <!-- /.card -->
-        </div> <!-- /.col -->
-    </div> <!-- /.row -->
-</div> <!-- /.container -->
+                <div class="row g-3 align-items-end">
+                    <!-- Start Date -->
+                    <div class="col-md-3">
+                        <label for="startDate" class="form-label">Start Date</label>
+                        <input type="date"
+                               class="form-control"
+                               id="startDate"
+                               name="startDate"
+                               value="@(ViewBag.StartDate != null ? ((DateTime)ViewBag.StartDate).ToString("yyyy-MM-dd") : "")" />
+                    </div>
+
+                    <!-- End Date -->
+                    <div class="col-md-3">
+                        <label for="endDate" class="form-label">End Date</label>
+                        <input type="date"
+                               class="form-control"
+                               id="endDate"
+                               name="endDate"
+                               value="@(ViewBag.EndDate != null ? ((DateTime)ViewBag.EndDate).ToString("yyyy-MM-dd") : "")" />
+                    </div>
+
+                    <!-- Payment Method -->
+                    <div class="col-md-3">
+                        <label for="paymentMethod" class="form-label">Payment Method</label>
+                        <select name="paymentMethod" id="paymentMethod" class="form-select">
+                            <option value="" selected="@(string.IsNullOrWhiteSpace(selectedMethod) ? "selected" : null)">All Payment Methods</option>
+                            <option value="Cash" selected="@(selectedMethod == "Cash" ? "selected" : null)">Cash</option>
+                            <option value="GCash" selected="@(selectedMethod == "GCash" ? "selected" : null)">GCash</option>
+                            <option value="Credit" selected="@(selectedMethod == "Credit" ? "selected" : null)">Credit</option>
+                        </select>
+                    </div>
+
+                    <!-- Apply Filters Button -->
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-success w-100">
+                            <i class="fa-solid fa-filter me-1"></i>
+                            Apply Filters
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
 <div class="container-fluid">
     <div class="table-responsive">

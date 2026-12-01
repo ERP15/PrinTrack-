@@ -45,11 +45,11 @@
         </a>
     </div>
     <div class="col-md-3">
-        <a asp-controller="Inventory" asp-action="InventoryItems" class="stat-card_link">
+        <a asp-controller="Admin" asp-action="SalesReports" class="stat-card_link">
             <div class="stat-card">
                 <div class="stat-icon"><i class="fa-solid fa-peso-sign"></i></div>
-                <div class="stat-number">₱@data.TotalInventoryValue.ToString("N2")</div>
-                <div class="stat-label">Total Inventory Value</div>
+                <div class="stat-number">₱@data.TotalSales.ToString("N2")</div>
+                <div class="stat-label">Total Sales</div>
             </div>
         </a>
     </div>
@@ -249,6 +249,7 @@
                             <th>Date</th>
                             <th>Total Amount</th>
                             <th>Payment Method</th>
+                            <th>Status</th>
                             <th>Processed By</th>
                         </tr>
                     </thead>
@@ -275,6 +276,24 @@
                                     else
                                     {
                                         <span class="badge bg-secondary">@transaction.PaymentMethod</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (transaction.IsVoided)
+                                    {
+                                        <span class="badge bg-dark">VOIDED / CANCELLED</span>
+                                    }
+                                    else if (string.Equals((string)transaction.PaymentStatus, "Paid", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <span class="badge bg-success">PAID</span>
+                                    }
+                                    else if (string.Equals((string)transaction.PaymentStatus, "Partial", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <span class="badge bg-warning text-dark">PARTIAL</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger">UNPAID</span>
                                     }
                                 </td>
                                 <td>@transaction.ProcessedByUsername</td>

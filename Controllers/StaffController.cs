@@ -42,6 +42,12 @@ namespace PrintTrack.Controllers
             return query.Where(s => s.ProcessedBy == currentUserId);
         }
 
+        private static bool IsVoidedOrCancelled(Sales sale)
+        {
+            return sale.Reversal != null
+                || string.Equals(sale.ApprovalStatus, "Voided", StringComparison.OrdinalIgnoreCase);
+        }
+
         public IActionResult Sales()
         {
             return View("~/Views/Staff/Sales.cshtml");
@@ -62,6 +68,7 @@ namespace PrintTrack.Controllers
                     .Include(s => s.ProcessedByUser)
                     .Include(s => s.Reversal)
                         .ThenInclude(r => r!.ApprovedByUser)
+                    .Include(s => s.CancellationRequests)
                     .AsQueryable(),
                 currentUserId);
 
@@ -88,20 +95,23 @@ namespace PrintTrack.Controllers
 
             var salesList = await querySales.OrderByDescending(s => s.TransactionDate).ToListAsync();
 
-            // Calculate statistics
-            var totalSales = salesList.Sum(s => s.TotalAmount);
-            var transactionCount = salesList.Count;
-            var averageSale = transactionCount > 0 ? totalSales / transactionCount : 0;
-            var todaysSales = salesList.Where(s => s.TransactionDate.Date == DateTime.Today).Sum(s => s.TotalAmount);
+            // Exclude only officially voided/cancelled transactions (pending cancellation requests remain included until approved)
+            var validSales = salesList.Where(s => !IsVoidedOrCancelled(s)).ToList();
 
-            // Calculate payment method summaries
-            var cashSales = salesList.Where(s => s.PaymentMethod == "Cash").Sum(s => s.TotalAmount);
-            var gcashSales = salesList.Where(s => s.PaymentMethod == "GCash").Sum(s => s.TotalAmount);
-            var creditSales = salesList.Where(s => s.PaymentMethod == "Credit").Sum(s => s.TotalAmount);
+            // Calculate statistics from valid (non-voided) transactions
+            var totalSales = validSales.Sum(s => s.TotalAmount);
+            var transactionCount = validSales.Count;
+            var averageSale = transactionCount > 0 ? totalSales / transactionCount : 0m;
+            var todaysSales = validSales.Where(s => s.TransactionDate.Date == DateTime.Today).Sum(s => s.TotalAmount);
 
-            var cashTransactions = salesList.Count(s => s.PaymentMethod == "Cash");
-            var gcashTransactions = salesList.Count(s => s.PaymentMethod == "GCash");
-            var creditTransactions = salesList.Count(s => s.PaymentMethod == "Credit");
+            // Calculate payment method summaries from valid (non-voided) transactions
+            var cashSales = validSales.Where(s => string.Equals(s.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase)).Sum(s => s.TotalAmount);
+            var gcashSales = validSales.Where(s => string.Equals(s.PaymentMethod, "GCash", StringComparison.OrdinalIgnoreCase)).Sum(s => s.TotalAmount);
+            var creditSales = validSales.Where(s => string.Equals(s.PaymentMethod, "Credit", StringComparison.OrdinalIgnoreCase)).Sum(s => s.TotalAmount);
+
+            var cashTransactions = validSales.Count(s => string.Equals(s.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase));
+            var gcashTransactions = validSales.Count(s => string.Equals(s.PaymentMethod, "GCash", StringComparison.OrdinalIgnoreCase));
+            var creditTransactions = validSales.Count(s => string.Equals(s.PaymentMethod, "Credit", StringComparison.OrdinalIgnoreCase));
 
             // Set ViewBag values - Overall Stats
             ViewBag.TotalSales = totalSales.ToString("N2");
@@ -140,6 +150,7 @@ namespace PrintTrack.Controllers
                     .Include(s => s.ProcessedByUser)
                     .Include(s => s.Reversal)
                         .ThenInclude(r => r!.ApprovedByUser)
+                    .Include(s => s.CancellationRequests)
                     .AsQueryable(),
                 currentUserId);
 
@@ -171,7 +182,11 @@ namespace PrintTrack.Controllers
                     s.PaymentMethod == paymentMethod);
             }
 
-            var salesList = querySales.OrderByDescending(s => s.TransactionDate).ToList();
+            var salesList = querySales
+                .OrderByDescending(s => s.TransactionDate)
+                .ToList()
+                .Where(s => !IsVoidedOrCancelled(s))
+                .ToList();
 
             var viewModel = new SalesReportViewModel
             {
@@ -211,6 +226,10 @@ namespace PrintTrack.Controllers
                     currentUserId)
                 .OrderByDescending(s => s.TransactionDate)
                 .ToListAsync();
+
+            var validTransactions = transcations.Where(s => !IsVoidedOrCancelled(s)).ToList();
+            ViewBag.ValidTransactionCount = validTransactions.Count;
+            ViewBag.ValidTotalSales = validTransactions.Sum(s => s.TotalAmount);
 
             return View("~/Views/Staff/TransactionHistory.cshtml", transcations);
         }
@@ -284,14 +303,18 @@ namespace PrintTrack.Controllers
                     return BadRequest(new { success = false, message = "Paid credit transactions cannot be cancelled." });
                 }
 
-                var hasActiveRequest = await _context.SaleCancellationRequests
+                var existingRequest = await _context.SaleCancellationRequests
                     .AsNoTracking()
-                    .AnyAsync(r => r.SaleID == sale.SaleID && (r.Status == "Pending" || r.Status == "Approved"));
+                    .OrderByDescending(r => r.RequestedAt)
+                    .FirstOrDefaultAsync(r => r.SaleID == sale.SaleID);
 
-                if (hasActiveRequest)
+                if (existingRequest != null)
                 {
                     await transaction.RollbackAsync();
-                    return Conflict(new { success = false, message = $"A cancellation request for Transaction #{sale.SaleID} is already pending or approved." });
+                    var conflictMsg = existingRequest.Status == "Rejected"
+                        ? $"A cancellation request for Transaction #{sale.SaleID} was already rejected by Admin and cannot be requested again."
+                        : $"A cancellation request for Transaction #{sale.SaleID} is already {existingRequest.Status.ToLowerInvariant()}.";
+                    return Conflict(new { success = false, message = conflictMsg });
                 }
 
                 var now = DateTime.Now;

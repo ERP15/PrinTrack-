@@ -25,7 +25,7 @@
         <div class="col-md-4">
             <div class="stat-card">
                 <div class="stat-icon"><i class="fa-solid fa-receipt"></i></div>
-                <div class="stat-number">@Model.Count</div>
+                <div class="stat-number">@(ViewBag.ValidTransactionCount ?? Model.Count(x => x.Reversal == null && !string.Equals(x.ApprovalStatus, "Voided", StringComparison.OrdinalIgnoreCase)))</div>
                 <div class="stat-label">Total Transactions</div>
             </div>
         </div>
@@ -33,7 +33,7 @@
         <div class="col-md-4">
             <div class="stat-card success">
                 <div class="stat-icon"><i class="fa-solid fa-peso-sign"></i></div>
-                <div class="stat-number">₱@Model.Where(x => x.Reversal == null).Sum(x => x.TotalAmount).ToString("N2")</div>
+                <div class="stat-number">₱@(((decimal)(ViewBag.ValidTotalSales ?? Model.Where(x => x.Reversal == null && !string.Equals(x.ApprovalStatus, "Voided", StringComparison.OrdinalIgnoreCase)).Sum(x => x.TotalAmount))).ToString("N2"))</div>
                 <div class="stat-label">Total Sales</div>
             </div>
         </div>
@@ -96,7 +96,8 @@
                                     .FirstOrDefault();
                                 var hasPendingRequest = sale.CancellationRequests?.Any(r => r.Status == "Pending") == true;
                                 var hasApprovedRequest = sale.CancellationRequests?.Any(r => r.Status == "Approved") == true;
-                                var canRequestCancel = !isVoided && !isApprovedByAdmin && !isPaidCredit && !hasPendingRequest && !hasApprovedRequest;
+                                var hasRejectedRequest = sale.CancellationRequests?.Any(r => r.Status == "Rejected") == true;
+                                var canRequestCancel = !isVoided && !isApprovedByAdmin && !isPaidCredit && !hasPendingRequest && !hasApprovedRequest && !hasRejectedRequest;
 
                                 <tr>
 
@@ -108,21 +109,17 @@
                                         {
                                             <span class="badge bg-dark ms-1">Voided</span>
                                         }
-                                        else if (isApprovedByAdmin)
-                                        {
-                                            <span class="badge bg-success ms-1">Approved</span>
-                                        }
                                         else if (hasPendingRequest)
                                         {
-                                            <span class="badge bg-warning text-dark ms-1">Cancellation Pending</span>
+                                            <span class="badge bg-warning text-dark ms-1">Pending</span>
                                         }
-                                        else if (latestRequest?.Status == "Rejected")
+                                        else if (hasRejectedRequest)
                                         {
-                                            <span class="badge bg-secondary ms-1" title="@(latestRequest.ReviewNotes ?? "Cancellation request rejected by Admin")">Request Rejected</span>
+                                            <span class="badge bg-secondary ms-1" title="@(latestRequest?.ReviewNotes ?? "Cancellation request rejected by Admin")">Request Rejected</span>
                                         }
                                         else
                                         {
-                                            <span class="badge bg-light text-dark border ms-1">Pending</span>
+                                            <span class="badge bg-success ms-1">Approved</span>
                                         }
                                     </td>
 
