@@ -150,11 +150,15 @@
                     </div>
 
                     <!-- Apply Filters Button -->
-                    <div class="col-md-3">
-                        <button type="submit" class="btn btn-success w-100">
+                    <div class="col-md-3 d-flex gap-2">
+                        <button type="submit" class="btn btn-success flex-fill">
                             <i class="fa-solid fa-filter me-1"></i>
                             Apply Filters
                         </button>
+                        <a href="@Url.Action("SalesReports", "Admin")" class="btn btn-secondary">
+                            <i class="fa-solid fa-rotate-left me-1"></i>
+                            Clear
+                        </a>
                     </div>
                 </div>
             </form>

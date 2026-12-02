@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Analytics Dashboard";
 
     // Cast to IEnumerable<dynamic> to avoid runtime binder issues with List<Dictionary<string, object>>
@@ -57,6 +57,10 @@
                 <button type="submit" class="btn btn-primary">
                     <i class="fas fa-check-circle"></i> Apply
                 </button>
+
+                <a href="@Url.Action("AnalyticDashboard", "Analytics")" class="btn btn-secondary">
+                    <i class="fas fa-rotate-left"></i> Clear
+                </a>
 
                 <button type="button" class="btn btn-primary" onclick="exportPDF()">
                     <i class="fas fa-file-pdf"></i> Export PDF
