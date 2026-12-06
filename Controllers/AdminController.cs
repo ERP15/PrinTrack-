@@ -28,12 +28,64 @@ namespace PrintTrack.Controllers
                 || string.Equals(sale.ApprovalStatus, "Voided", StringComparison.OrdinalIgnoreCase);
         }
 
+        private static decimal GetRealizedSaleAmount(Sales sale)
+        {
+            return CreditCollectionsController.GetRealizedSaleAmount(sale);
+        }
+
+        private static decimal GetRealizedTodaySaleAmount(Sales sale, DateTime today)
+        {
+            if (!string.Equals(sale.PaymentMethod, "Credit", StringComparison.OrdinalIgnoreCase))
+            {
+                return sale.TransactionDate.Date == today ? sale.TotalAmount : 0m;
+            }
+
+            var hasLedger = (sale.CreditPayments != null && sale.CreditPayments.Count > 0)
+                || (sale.CreditAdjustments != null && sale.CreditAdjustments.Count > 0);
+            if (!hasLedger)
+            {
+                return sale.TransactionDate.Date == today && string.Equals(sale.PaymentStatus, "Paid", StringComparison.OrdinalIgnoreCase)
+                    ? sale.TotalAmount
+                    : 0m;
+            }
+
+            var paidToday = sale.CreditPayments?
+                .Where(p => p.PaymentDate.Date == today)
+                .Sum(p => p.Amount) ?? 0m;
+            return paidToday > sale.TotalAmount ? sale.TotalAmount : paidToday;
+        }
+
         private IQueryable<Sales> GetValidSalesQuery()
         {
             return _context.Sales
                 .Where(s => s.Reversal == null && (s.ApprovalStatus == null || s.ApprovalStatus != "Voided"));
         }
 
+        private decimal GetTotalCreditSalesAmount()
+        {
+            var creditSales = _context.Sales
+                .AsNoTracking()
+                .Include(s => s.Reversal)
+                .Where(s => s.PaymentMethod == "Credit" && s.Reversal == null && (s.ApprovalStatus == null || s.ApprovalStatus != "Voided"))
+                .ToList();
+
+            return CreditCollectionsController.GetTotalCreditSalesAmount(creditSales);
+        }
+
+        [HttpGet]
+        [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult GetTotalCreditSales()
+        {
+            var totalCreditSales = GetTotalCreditSalesAmount();
+            return Json(new
+            {
+                success = true,
+                totalCreditSales,
+                formattedTotalCreditSales = totalCreditSales.ToString("N2")
+            });
+        }
+
+        [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Dashboard()
         {
             var allInventory = _context.Inventory.Include(i => i.CategoryNavigation).ToList();
@@ -42,6 +94,7 @@ namespace PrintTrack.Controllers
 
             // Get active (non-voided) credit sales data with payment & adjustment ledgers
             var creditSales = _context.Sales
+                .AsNoTracking()
                 .Include(s => s.Reversal)
                 .Include(s => s.CreditPayments)
                 .Include(s => s.CreditAdjustments)
@@ -50,13 +103,7 @@ namespace PrintTrack.Controllers
 
             var creditBalances = creditSales.ToDictionary(
                 s => s.SaleID,
-                s =>
-                {
-                    var hasLedger = s.CreditPayments.Count > 0 || s.CreditAdjustments.Count > 0;
-                    var paid = s.CreditPayments.Sum(p => p.Amount);
-                    var adjustments = s.CreditAdjustments.Sum(a => a.AdjustmentAmount);
-                    return CreditCollectionsController.CalculateOutstandingBalance(s, paid, adjustments, false, hasLedger);
-                });
+                s => CreditCollectionsController.GetOutstandingCreditBalance(s));
 
             var upcomingCollections = creditSales
                 .Where(s => s.DueDate > today && s.DueDate <= thirtyDaysFromNow && creditBalances[s.SaleID] > 0m)
@@ -74,10 +121,12 @@ namespace PrintTrack.Controllers
                 TotalSales = _context.Sales
                     .Include(s => s.ProcessedByUser)
                     .Include(s => s.Reversal)
+                    .Include(s => s.CreditPayments)
+                    .Include(s => s.CreditAdjustments)
                     .AsNoTracking()
                     .ToList()
                     .Where(s => !IsVoidedOrCancelled(s))
-                    .Sum(s => s.TotalAmount),
+                    .Sum(s => GetRealizedSaleAmount(s)),
                 TotalItems = allInventory.Sum(i => i.Quantity),
                 LowStockItems = allInventory.Count(i => (i.Status ?? "Active") == "Low Stock"),
                 ActiveItems = allInventory.Count(i => (i.Status ?? "Active") == "Active"),
@@ -115,16 +164,8 @@ namespace PrintTrack.Controllers
                     DaysOverdue = (today - s.DueDate)?.Days ?? 0,
                     s.PaymentStatus
                 }).ToList(),
-                TotalCreditSales = creditSales.Sum(s => s.TotalAmount),
-                TotalCollectedAmount = creditSales.Sum(s =>
-                {
-                    var hasLedger = s.CreditPayments.Count > 0 || s.CreditAdjustments.Count > 0;
-                    if (!hasLedger && string.Equals(s.PaymentStatus, "Paid", StringComparison.OrdinalIgnoreCase))
-                    {
-                        return s.TotalAmount;
-                    }
-                    return s.CreditPayments.Sum(p => p.Amount);
-                })
+                TotalCreditSales = CreditCollectionsController.GetTotalCreditSalesAmount(creditSales),
+                TotalCollectedAmount = creditSales.Sum(s => CreditCollectionsController.GetCollectedCreditAmount(s))
             };
 
             return View("~/Views/Admin/Dashboard.cshtml", dashboardData);
@@ -144,6 +185,8 @@ namespace PrintTrack.Controllers
                 .Include(s => s.ApprovedByUser)
                 .Include(s => s.Reversal)
                     .ThenInclude(r => r!.ApprovedByUser)
+                .Include(s => s.CreditPayments)
+                .Include(s => s.CreditAdjustments)
                 .Include(s => s.CancellationRequests)
                     .ThenInclude(r => r.RequestedByUser)
                 .Include(s => s.CancellationRequests)
@@ -182,12 +225,10 @@ namespace PrintTrack.Controllers
             var validSales = salesReports.Where(s => !IsVoidedOrCancelled(s)).ToList();
             var today = DateTime.Today;
 
-            var totalSales = validSales.Sum(s => s.TotalAmount);
+            var totalSales = validSales.Sum(s => GetRealizedSaleAmount(s));
             var transactionCount = validSales.Count;
             var averageSale = transactionCount > 0 ? totalSales / transactionCount : 0m;
-            var todaysSales = validSales
-                .Where(s => s.TransactionDate.Date == today)
-                .Sum(s => s.TotalAmount);
+            var todaysSales = validSales.Sum(s => GetRealizedTodaySaleAmount(s, today));
 
             var cashSales = validSales
                 .Where(s => string.Equals(s.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase))
@@ -197,7 +238,7 @@ namespace PrintTrack.Controllers
                 .Sum(s => s.TotalAmount);
             var creditSales = validSales
                 .Where(s => string.Equals(s.PaymentMethod, "Credit", StringComparison.OrdinalIgnoreCase))
-                .Sum(s => s.TotalAmount);
+                .Sum(s => GetRealizedSaleAmount(s));
 
             var cashTransactions = validSales
                 .Count(s => string.Equals(s.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase));
@@ -279,6 +320,37 @@ namespace PrintTrack.Controllers
             };
         }
 
+        public sealed class InventoryCategorySummary
+        {
+            public string Key { get; init; } = string.Empty;
+            public string Name { get; init; } = string.Empty;
+            public string IconClass { get; init; } = string.Empty;
+            public string CardVariantClass { get; init; } = string.Empty;
+            public int TotalItems { get; init; }
+            public decimal TotalSales { get; init; }
+        }
+
+        private static string GetSalesCategoryBucket(string? serviceType)
+        {
+            var normalized = serviceType?.Trim();
+            if (string.Equals(normalized, "Printing", StringComparison.OrdinalIgnoreCase))
+            {
+                return "printing";
+            }
+
+            if (string.Equals(normalized, "Photocopy", StringComparison.OrdinalIgnoreCase))
+            {
+                return "photocopy";
+            }
+
+            if (string.Equals(normalized, "Lamination", StringComparison.OrdinalIgnoreCase))
+            {
+                return "lamination";
+            }
+
+            return "retail";
+        }
+
         public IActionResult InventoryReports(string status, string category)
         {
             var queryInventory = _context.Inventory
@@ -290,18 +362,7 @@ namespace PrintTrack.Controllers
                 queryInventory = queryInventory.Where(i => i.Status == status);
             }
 
-            if (!string.IsNullOrEmpty(category))
-            {
-                var normalizedCategory = PaperVariantCatalog.NormalizeCategoryName(category);
-                queryInventory = queryInventory.Where(i =>
-                    i.Category == category ||
-                    i.Category == normalizedCategory ||
-                    (i.CategoryNavigation != null &&
-                     (i.CategoryNavigation.CategoryName == category ||
-                      i.CategoryNavigation.CategoryName == normalizedCategory)));
-            }
-
-            var inventoryReports = queryInventory
+            var allStatusFilteredItems = queryInventory
                 .OrderBy(i => i.Category)
                 .ThenBy(i => i.Size)
                 .ThenBy(i => i.Layer)
@@ -309,30 +370,175 @@ namespace PrintTrack.Controllers
                 .ThenBy(i => i.ItemName)
                 .ToList();
 
-            var categories = _context.Categories
-                .AsNoTracking()
-                .Select(c => c.CategoryName)
-                .ToList()
-                .OrderBy(name =>
+            var selectedCategoryLabel = string.Empty;
+            var inventoryReports = allStatusFilteredItems;
+            if (PaperVariantCatalog.TryParseReportCategoryKey(category, out var selectedCategoryKey))
+            {
+                inventoryReports = allStatusFilteredItems
+                    .Where(i => PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(i) == selectedCategoryKey)
+                    .ToList();
+
+                selectedCategoryLabel = selectedCategoryKey switch
                 {
-                    var normalized = PaperVariantCatalog.NormalizeCategoryName(name);
-                    for (var idx = 0; idx < PaperVariantCatalog.StandardCategories.Count; idx++)
-                    {
-                        if (string.Equals(PaperVariantCatalog.StandardCategories[idx], normalized, StringComparison.OrdinalIgnoreCase))
-                        {
-                            return idx;
-                        }
-                    }
-                    return PaperVariantCatalog.StandardCategories.Count;
-                })
-                .ThenBy(name => name)
+                    "printing" => "Printing",
+                    "photocopy" => "Photocopy",
+                    "lamination" => "Lamination",
+                    _ => "Retail Products"
+                };
+            }
+
+            // Strict single-category mapping so no inventory item ever appears in multiple categories
+            var itemPrimaryKeysById = inventoryReports.ToDictionary(
+                i => i.ItemID,
+                i => PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(i));
+
+            var itemCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["retail"] = 0,
+                ["printing"] = 0,
+                ["photocopy"] = 0,
+                ["lamination"] = 0
+            };
+
+            foreach (var primaryKey in itemPrimaryKeysById.Values)
+            {
+                if (itemCounts.ContainsKey(primaryKey))
+                {
+                    itemCounts[primaryKey]++;
+                }
+            }
+
+            // Calculate realized sales per category from non-voided transactions without double-counting credit collections
+            var salesTotals = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["retail"] = 0m,
+                ["printing"] = 0m,
+                ["photocopy"] = 0m,
+                ["lamination"] = 0m
+            };
+
+            var validSales = _context.Sales
+                .AsNoTracking()
+                .Include(s => s.Reversal)
+                .Include(s => s.CreditPayments)
+                .Include(s => s.CreditAdjustments)
+                .Include(s => s.SalesDetails)
+                .Where(s => s.Reversal == null && (s.ApprovalStatus == null || s.ApprovalStatus != "Voided"))
                 .ToList();
 
-            ViewBag.Categories = categories;
+            foreach (var sale in validSales)
+            {
+                if (CreditCollectionsController.IsVoidedOrCancelled(sale))
+                {
+                    continue;
+                }
+
+                var realizedSaleAmount = CreditCollectionsController.GetRealizedSaleAmount(sale);
+                if (realizedSaleAmount <= 0m || sale.SalesDetails == null || sale.SalesDetails.Count == 0)
+                {
+                    continue;
+                }
+
+                var detailsSubTotal = sale.SalesDetails.Sum(d => d.SubTotal);
+                if (detailsSubTotal <= 0m)
+                {
+                    continue;
+                }
+
+                foreach (var detail in sale.SalesDetails)
+                {
+                    var bucket = GetSalesCategoryBucket(detail.ServiceType);
+                    var realizedLineAmount = realizedSaleAmount == detailsSubTotal
+                        ? detail.SubTotal
+                        : detail.SubTotal * (realizedSaleAmount / detailsSubTotal);
+
+                    salesTotals[bucket] += realizedLineAmount;
+                }
+            }
+
+            ViewBag.Categories = PaperVariantCatalog.ReportCategories.ToList();
             ViewBag.SelectedStatus = status ?? string.Empty;
-            ViewBag.SelectedCategory = category ?? string.Empty;
+            ViewBag.SelectedCategory = selectedCategoryLabel;
+            ViewBag.ItemServiceGroups = itemPrimaryKeysById;
+            ViewBag.CategorySummaries = new List<InventoryCategorySummary>
+            {
+                new()
+                {
+                    Key = "retail",
+                    Name = "Retail Products",
+                    IconClass = "fa-solid fa-boxes-stacked",
+                    CardVariantClass = "",
+                    TotalItems = itemCounts["retail"],
+                    TotalSales = Math.Round(salesTotals["retail"], 2, MidpointRounding.AwayFromZero)
+                },
+                new()
+                {
+                    Key = "printing",
+                    Name = "Printing",
+                    IconClass = "fa-solid fa-print",
+                    CardVariantClass = "success",
+                    TotalItems = itemCounts["printing"],
+                    TotalSales = Math.Round(salesTotals["printing"], 2, MidpointRounding.AwayFromZero)
+                },
+                new()
+                {
+                    Key = "photocopy",
+                    Name = "Photocopy",
+                    IconClass = "fa-solid fa-copy",
+                    CardVariantClass = "warning",
+                    TotalItems = itemCounts["photocopy"],
+                    TotalSales = Math.Round(salesTotals["photocopy"], 2, MidpointRounding.AwayFromZero)
+                },
+                new()
+                {
+                    Key = "lamination",
+                    Name = "Lamination",
+                    IconClass = "fa-solid fa-layer-group",
+                    CardVariantClass = "danger",
+                    TotalItems = itemCounts["lamination"],
+                    TotalSales = Math.Round(salesTotals["lamination"], 2, MidpointRounding.AwayFromZero)
+                }
+            };
 
             return View("~/Views/Admin/InventoryReports.cshtml", inventoryReports);
+        }
+
+        [HttpGet]
+        public IActionResult InventoryReportPDF(string? status = null, string? category = null)
+        {
+            var queryInventory = _context.Inventory
+                .AsNoTracking()
+                .Include(i => i.CategoryNavigation)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                queryInventory = queryInventory.Where(i => i.Status == status);
+            }
+
+            var inventoryItems = queryInventory
+                .OrderBy(i => i.Category)
+                .ThenBy(i => i.Size)
+                .ThenBy(i => i.Layer)
+                .ThenBy(i => i.Color)
+                .ThenBy(i => i.ItemName)
+                .ToList();
+
+            if (PaperVariantCatalog.TryParseReportCategoryKey(category, out var selectedCategoryKey))
+            {
+                inventoryItems = inventoryItems
+                    .Where(i => PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(i) == selectedCategoryKey)
+                    .ToList();
+            }
+
+            return new Rotativa.AspNetCore.ViewAsPdf("~/Views/Admin/InventoryReportPDF.cshtml", inventoryItems)
+            {
+                FileName = $"InventoryReport_{DateTime.Now:yyyyMMdd}.pdf",
+                PageSize = Rotativa.AspNetCore.Options.Size.A4,
+                PageOrientation = Rotativa.AspNetCore.Options.Orientation.Landscape,
+                PageMargins = new Rotativa.AspNetCore.Options.Margins(20, 20, 40, 20),
+                CustomSwitches = "--footer-center \"Page [page] of [topage]\" --footer-font-size \"10\" --footer-spacing 5 --footer-line"
+            };
         }
 
         public IActionResult User_Management()
@@ -605,10 +811,14 @@ namespace PrintTrack.Controllers
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
 
+                var updatedTotalCreditSales = GetTotalCreditSalesAmount();
+
                 return Json(new
                 {
                     success = true,
-                    message = $"Payment of {paymentAmount:N2} recorded. Status updated to {newStatus} (Remaining balance: {remainingBalance:N2})."
+                    message = $"Payment of {paymentAmount:N2} recorded. Status updated to {newStatus} (Remaining balance: {remainingBalance:N2}).",
+                    totalCreditSales = updatedTotalCreditSales,
+                    formattedTotalCreditSales = updatedTotalCreditSales.ToString("N2")
                 });
             }
             catch (Exception)
@@ -1237,6 +1447,8 @@ namespace PrintTrack.Controllers
                 .Include(s => s.ApprovedByUser)
                 .Include(s => s.Reversal)
                     .ThenInclude(r => r!.ApprovedByUser)
+                .Include(s => s.CreditPayments)
+                .Include(s => s.CreditAdjustments)
                 .Include(s => s.CancellationRequests)
                     .ThenInclude(r => r.RequestedByUser)
                 .Include(s => s.CancellationRequests)
@@ -1310,6 +1522,8 @@ namespace PrintTrack.Controllers
                 .Include(s => s.ApprovedByUser)
                 .Include(s => s.Reversal)
                     .ThenInclude(r => r!.ApprovedByUser)
+                .Include(s => s.CreditPayments)
+                .Include(s => s.CreditAdjustments)
                 .Include(s => s.CancellationRequests)
                     .ThenInclude(r => r.RequestedByUser)
                 .Include(s => s.CancellationRequests)

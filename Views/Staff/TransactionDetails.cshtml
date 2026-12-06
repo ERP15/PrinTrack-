@@ -98,7 +98,7 @@
                                         {
                                             <span>
                                                 <i class="fa-solid fa-print text-info"></i>
-                                                @item.ServiceType - @item.Quantity page(s)
+                                                @item.ServiceType - @item.Quantity sheet(s)
                                             </span>
                                         }
                                         else if (item.ServiceType == "Lamination")
@@ -117,6 +117,10 @@
                                     {
                                         <!-- Retail item -->
                                         @PrintTrack.Services.PaperVariantCatalog.FormatDisplayName(item.Item)
+                                    }
+                                    else if (!string.IsNullOrEmpty(item.ItemName))
+                                    {
+                                        @item.ItemName
                                     }
                                     else
                                     {

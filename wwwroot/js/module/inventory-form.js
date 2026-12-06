@@ -47,6 +47,17 @@ const InventoryFormModule = (function () {
             requiresSize: true,
             requiresLayer: false,
             requiresColor: false
+        },
+        'Lamination Film': {
+            categoryName: 'Lamination Film',
+            sizes: ['ID Size', 'A4', 'Roll'],
+            layers: [],
+            colors: [],
+            layerColors: {},
+            sizeUnits: { 'ID Size': 'Pack', 'A4': 'Pack', 'Roll': 'Roll' },
+            requiresSize: true,
+            requiresLayer: false,
+            requiresColor: false
         }
     };
 
@@ -60,6 +71,7 @@ const InventoryFormModule = (function () {
     let layerSelect = null;
     let colorContainer = null;
     let colorSelect = null;
+    let unitSelect = null;
     let itemNameInput = null;
     let isAutoNameEnabled = false;
     let userEditedItemName = false;
@@ -198,6 +210,41 @@ const InventoryFormModule = (function () {
         }
     }
 
+    // Categories with sizeUnits (Lamination Film) get their Unit set automatically from the Size
+    function applyFixedUnit(rule) {
+        if (!unitSelect) return;
+
+        const sizeUnits = rule && rule.sizeUnits ? rule.sizeUnits : null;
+        const options = Array.from(unitSelect.options);
+
+        if (!sizeUnits || Object.keys(sizeUnits).length === 0) {
+            options.forEach(function (opt) { opt.disabled = false; });
+            return;
+        }
+
+        const selectedSize = sizeSelect && !sizeSelect.disabled ? sizeSelect.value : '';
+        const sizeKey = Object.keys(sizeUnits).find(function (k) {
+            return k.toLowerCase() === (selectedSize || '').toLowerCase();
+        });
+        const fixedUnit = sizeKey ? sizeUnits[sizeKey] : '';
+        const allowedUnits = fixedUnit ? [fixedUnit] : Object.values(sizeUnits);
+
+        options.forEach(function (opt) {
+            if (!opt.value) {
+                opt.disabled = Boolean(fixedUnit);
+                return;
+            }
+            opt.disabled = !allowedUnits.some(function (u) { return u.toLowerCase() === opt.value.toLowerCase(); });
+        });
+
+        if (fixedUnit) {
+            const match = options.find(function (opt) { return opt.value.toLowerCase() === fixedUnit.toLowerCase(); });
+            if (match) unitSelect.value = match.value;
+        } else if (unitSelect.value && !allowedUnits.some(function (u) { return u.toLowerCase() === unitSelect.value.toLowerCase(); })) {
+            unitSelect.value = '';
+        }
+    }
+
     function updateFieldsForCategory(useInitialValues) {
         const categoryName = getSelectedCategoryName();
         const rule = getCatalogRule(categoryName);
@@ -210,6 +257,7 @@ const InventoryFormModule = (function () {
             setContainerVisible(sizeContainer, sizeSelect, false, false);
             setContainerVisible(layerContainer, layerSelect, false, false);
             setContainerVisible(colorContainer, colorSelect, false, false);
+            applyFixedUnit(null);
             return;
         }
 
@@ -218,6 +266,7 @@ const InventoryFormModule = (function () {
             setContainerVisible(sizeContainer, sizeSelect, false, false);
             setContainerVisible(layerContainer, layerSelect, false, false);
             setContainerVisible(colorContainer, colorSelect, false, false);
+            applyFixedUnit(null);
             return;
         }
 
@@ -239,6 +288,7 @@ const InventoryFormModule = (function () {
 
         // 3. Color (Bond Paper directly; Carbonless Paper filtered by Layer)
         updateColorOptions(rule, preferredColor);
+        applyFixedUnit(rule);
         updateSuggestedItemName();
     }
 
@@ -256,6 +306,7 @@ const InventoryFormModule = (function () {
         layerSelect = document.getElementById('LayerSelect');
         colorContainer = document.querySelector('[data-field="Color"]');
         colorSelect = document.getElementById('Color');
+        unitSelect = document.getElementById('Unit');
         itemNameInput = document.getElementById('ItemName');
 
         isAutoNameEnabled = Boolean(formElement && formElement.dataset.autoName === 'true');
@@ -279,6 +330,7 @@ const InventoryFormModule = (function () {
 
         if (sizeSelect) {
             sizeSelect.addEventListener('change', function () {
+                applyFixedUnit(getCatalogRule(getSelectedCategoryName()));
                 updateSuggestedItemName();
             });
         }

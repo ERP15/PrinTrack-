@@ -48,6 +48,34 @@ namespace PrintTrack.Controllers
                 || string.Equals(sale.ApprovalStatus, "Voided", StringComparison.OrdinalIgnoreCase);
         }
 
+        private static decimal GetRealizedSaleAmount(Sales sale)
+        {
+            // Single source of truth shared with Admin Dashboard, Sales Reports and Analytics
+            return CreditCollectionsController.GetRealizedSaleAmount(sale);
+        }
+
+        private static decimal GetRealizedTodaySaleAmount(Sales sale, DateTime today)
+        {
+            if (!string.Equals(sale.PaymentMethod, "Credit", StringComparison.OrdinalIgnoreCase))
+            {
+                return sale.TransactionDate.Date == today ? sale.TotalAmount : 0m;
+            }
+
+            var hasLedger = (sale.CreditPayments != null && sale.CreditPayments.Count > 0)
+                || (sale.CreditAdjustments != null && sale.CreditAdjustments.Count > 0);
+            if (!hasLedger)
+            {
+                return sale.TransactionDate.Date == today && string.Equals(sale.PaymentStatus, "Paid", StringComparison.OrdinalIgnoreCase)
+                    ? sale.TotalAmount
+                    : 0m;
+            }
+
+            var paidToday = sale.CreditPayments?
+                .Where(p => p.PaymentDate.Date == today)
+                .Sum(p => p.Amount) ?? 0m;
+            return paidToday > sale.TotalAmount ? sale.TotalAmount : paidToday;
+        }
+
         public IActionResult Sales()
         {
             return View("~/Views/Staff/Sales.cshtml");
@@ -68,6 +96,8 @@ namespace PrintTrack.Controllers
                     .Include(s => s.ProcessedByUser)
                     .Include(s => s.Reversal)
                         .ThenInclude(r => r!.ApprovedByUser)
+                    .Include(s => s.CreditPayments)
+                    .Include(s => s.CreditAdjustments)
                     .Include(s => s.CancellationRequests)
                     .AsQueryable(),
                 currentUserId);
@@ -98,16 +128,17 @@ namespace PrintTrack.Controllers
             // Exclude only officially voided/cancelled transactions (pending cancellation requests remain included until approved)
             var validSales = salesList.Where(s => !IsVoidedOrCancelled(s)).ToList();
 
-            // Calculate statistics from valid (non-voided) transactions
-            var totalSales = validSales.Sum(s => s.TotalAmount);
+            // Calculate statistics from valid (non-voided) transactions (Credit counts collected partial/paid amounts)
+            var today = DateTime.Today;
+            var totalSales = validSales.Sum(s => GetRealizedSaleAmount(s));
             var transactionCount = validSales.Count;
             var averageSale = transactionCount > 0 ? totalSales / transactionCount : 0m;
-            var todaysSales = validSales.Where(s => s.TransactionDate.Date == DateTime.Today).Sum(s => s.TotalAmount);
+            var todaysSales = validSales.Sum(s => GetRealizedTodaySaleAmount(s, today));
 
             // Calculate payment method summaries from valid (non-voided) transactions
             var cashSales = validSales.Where(s => string.Equals(s.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase)).Sum(s => s.TotalAmount);
             var gcashSales = validSales.Where(s => string.Equals(s.PaymentMethod, "GCash", StringComparison.OrdinalIgnoreCase)).Sum(s => s.TotalAmount);
-            var creditSales = validSales.Where(s => string.Equals(s.PaymentMethod, "Credit", StringComparison.OrdinalIgnoreCase)).Sum(s => s.TotalAmount);
+            var creditSales = validSales.Where(s => string.Equals(s.PaymentMethod, "Credit", StringComparison.OrdinalIgnoreCase)).Sum(s => GetRealizedSaleAmount(s));
 
             var cashTransactions = validSales.Count(s => string.Equals(s.PaymentMethod, "Cash", StringComparison.OrdinalIgnoreCase));
             var gcashTransactions = validSales.Count(s => string.Equals(s.PaymentMethod, "GCash", StringComparison.OrdinalIgnoreCase));
@@ -150,6 +181,8 @@ namespace PrintTrack.Controllers
                     .Include(s => s.ProcessedByUser)
                     .Include(s => s.Reversal)
                         .ThenInclude(r => r!.ApprovedByUser)
+                    .Include(s => s.CreditPayments)
+                    .Include(s => s.CreditAdjustments)
                     .Include(s => s.CancellationRequests)
                     .AsQueryable(),
                 currentUserId);
@@ -218,6 +251,8 @@ namespace PrintTrack.Controllers
                     _context.Sales
                         .Include(s => s.Reversal)
                         .Include(s => s.ApprovedByUser)
+                        .Include(s => s.CreditPayments)
+                        .Include(s => s.CreditAdjustments)
                         .Include(s => s.CancellationRequests)
                             .ThenInclude(r => r.RequestedByUser)
                         .Include(s => s.CancellationRequests)
@@ -229,7 +264,8 @@ namespace PrintTrack.Controllers
 
             var validTransactions = transcations.Where(s => !IsVoidedOrCancelled(s)).ToList();
             ViewBag.ValidTransactionCount = validTransactions.Count;
-            ViewBag.ValidTotalSales = validTransactions.Sum(s => s.TotalAmount);
+            // Credit sales only count what has actually been collected (Paid / Partial payments)
+            ViewBag.ValidTotalSales = validTransactions.Sum(s => GetRealizedSaleAmount(s));
 
             return View("~/Views/Staff/TransactionHistory.cshtml", transcations);
         }

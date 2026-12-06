@@ -2,6 +2,18 @@
 @using PrintTrack.Services
 @{
     ViewData["Title"] = "Inventory Items";
+    var itemsList = Model?.ToList() ?? new List<PrintTrack.Models.Inventory>();
+    var activeTab = (ViewBag.ActiveTab as string ?? "all").ToLowerInvariant();
+    var primaryKeys = ViewBag.ItemPrimaryCategoryKeys as Dictionary<int, string>
+        ?? itemsList.ToDictionary(i => i.ItemID, i => PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(i));
+
+    var allCount = itemsList.Count;
+    var retailCount = itemsList.Count(i => primaryKeys.TryGetValue(i.ItemID, out var k) && k == "retail");
+    var printingCount = itemsList.Count(i => primaryKeys.TryGetValue(i.ItemID, out var k) && k == "printing");
+    var photocopyCount = itemsList.Count(i => primaryKeys.TryGetValue(i.ItemID, out var k) && k == "photocopy");
+    var laminationCount = itemsList.Count(i => primaryKeys.TryGetValue(i.ItemID, out var k) && k == "lamination");
+    var initialAddHref = activeTab == "all" ? Url.Action("Create", "Inventory") : Url.Action("Create", "Inventory", new { category = activeTab });
+    var initialPriceHeader = activeTab is "printing" or "photocopy" or "lamination" ? "Unit Price per Piece" : "Unit Price";
 }
 
 <div class="container-fluid mt-4">
@@ -26,10 +38,49 @@
                 </div>
             }
 
+            <!-- Category Tabs (similar to Credit Collection Management) -->
+            <ul class="nav nav-tabs mb-3" id="inventoryCategoryTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link inventory-tab-btn @(activeTab == "all" ? "active" : "")"
+                            type="button" role="tab" data-tab="all" data-tab-label="All Items">
+                        <i class="fa-solid fa-list me-2" style="color:#1E3A5F"></i>
+                        All Items (<span>@allCount</span>)
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link inventory-tab-btn @(activeTab == "retail" ? "active" : "")"
+                            type="button" role="tab" data-tab="retail" data-tab-label="Retail Products">
+                        <i class="fa-solid fa-boxes-stacked me-2" style="color:#1E3A5F"></i>
+                        Retail Products (<span>@retailCount</span>)
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link inventory-tab-btn @(activeTab == "printing" ? "active" : "")"
+                            type="button" role="tab" data-tab="printing" data-tab-label="Printing">
+                        <i class="fa-solid fa-print me-2" style="color:#2C5282"></i>
+                        Printing (<span>@printingCount</span>)
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link inventory-tab-btn @(activeTab == "photocopy" ? "active" : "")"
+                            type="button" role="tab" data-tab="photocopy" data-tab-label="Photocopy">
+                        <i class="fa-solid fa-copy me-2" style="color:#3B82F6"></i>
+                        Photocopy (<span>@photocopyCount</span>)
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link inventory-tab-btn @(activeTab == "lamination" ? "active" : "")"
+                            type="button" role="tab" data-tab="lamination" data-tab-label="Lamination">
+                        <i class="fa-solid fa-layer-group me-2" style="color:#1E3A5F"></i>
+                        Lamination (<span>@laminationCount</span>)
+                    </button>
+                </li>
+            </ul>
+
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h2 class="mb-0">Inventory List</h2>
-                    <a asp-action="Create" class="btn btn-primary">
+                    <a href="@initialAddHref" id="addItemBtn" class="btn btn-primary">
                         <i class="fa-solid fa-plus me-1"></i>
                         Add Item
                     </a>
@@ -42,20 +93,24 @@
                                 <tr>
                                     <th>Item Name</th>
                                     <th>Category</th>
-                                    <th>Variant (Size / Layer / Color)</th>
+                                    <th>Variant (Type of Paper / Size / Layer / Color)</th>
                                     <th>Quantity</th>
-                                    <th>Unit Price</th>
+                                    <th id="inventoryPriceColHeader">@initialPriceHeader</th>
                                     <th>Status</th>
                                     <th>Actions</th>
                                 </tr>
                             </thead>
 
                             <tbody>
-                                @foreach (var item in Model)
+                                @foreach (var item in itemsList)
                                 {
                                     var variantSummary = PaperVariantCatalog.FormatVariantSummary(item);
                                     var displayName = PaperVariantCatalog.FormatDisplayName(item);
-                                    <tr>
+                                    var primaryCategoryKey = primaryKeys.TryGetValue(item.ItemID, out var key) ? key : "retail";
+                                    var rowHidden = activeTab != "all" && primaryCategoryKey != activeTab;
+                                    <tr class="inventory-item-row"
+                                        data-primary-category="@primaryCategoryKey"
+                                        style="@(rowHidden ? "display: none;" : null)">
                                         <td>@item.ItemName</td>
                                         <td>@(item.CategoryNavigation?.CategoryName ?? item.Category)</td>
                                         <td>@(string.IsNullOrWhiteSpace(variantSummary) ? "-" : variantSummary)</td>
@@ -83,6 +138,11 @@
                                         </td>
                                     </tr>
                                 }
+                                <tr id="emptyInventoryTabRow" style="display: none;">
+                                    <td colspan="7" class="text-center text-muted py-4">
+                                        No inventory items found under <strong id="emptyInventoryTabName"></strong>.
+                                    </td>
+                                </tr>
                             </tbody>
                         </table>
                     </div> <!-- /.table-responsive -->
@@ -225,6 +285,62 @@
         modal.addEventListener('shown.bs.modal', function () {
             cancelBtn.focus();
         });
+
+        // Inventory List category tab filtering (each item belongs strictly to one category)
+        var tabButtons = Array.from(document.querySelectorAll('.inventory-tab-btn'));
+        var itemRows = Array.from(document.querySelectorAll('.inventory-item-row'));
+        var addItemBtn = document.getElementById('addItemBtn');
+        var priceColHeader = document.getElementById('inventoryPriceColHeader');
+        var emptyTabRow = document.getElementById('emptyInventoryTabRow');
+        var emptyTabName = document.getElementById('emptyInventoryTabName');
+
+        function activateInventoryTab(tabKey, tabLabel) {
+            tabKey = (tabKey || 'all').toLowerCase();
+            var visibleCount = 0;
+
+            itemRows.forEach(function (row) {
+                var rowCat = (row.dataset.primaryCategory || 'retail').toLowerCase();
+                var matches = tabKey === 'all' || rowCat === tabKey;
+                row.style.display = matches ? '' : 'none';
+                if (matches) visibleCount++;
+            });
+
+            tabButtons.forEach(function (btn) {
+                btn.classList.toggle('active', btn.dataset.tab === tabKey);
+            });
+
+            if (addItemBtn) {
+                addItemBtn.href = tabKey === 'all'
+                    ? '/Inventory/Create'
+                    : '/Inventory/Create?category=' + encodeURIComponent(tabKey);
+            }
+
+            if (priceColHeader) {
+                priceColHeader.textContent = (tabKey === 'printing' || tabKey === 'photocopy' || tabKey === 'lamination')
+                    ? 'Unit Price per Piece'
+                    : 'Unit Price';
+            }
+
+            if (emptyTabRow) {
+                if (visibleCount === 0) {
+                    if (emptyTabName) emptyTabName.textContent = tabLabel || tabKey;
+                    emptyTabRow.style.display = '';
+                } else {
+                    emptyTabRow.style.display = 'none';
+                }
+            }
+        }
+
+        tabButtons.forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                activateInventoryTab(this.dataset.tab, this.dataset.tabLabel);
+            });
+        });
+
+        var initialActiveBtn = tabButtons.find(function (btn) { return btn.classList.contains('active'); });
+        if (initialActiveBtn) {
+            activateInventoryTab(initialActiveBtn.dataset.tab, initialActiveBtn.dataset.tabLabel);
+        }
     }());
     </script>
 }

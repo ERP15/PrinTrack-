@@ -485,6 +485,10 @@ namespace PrintTrack.Migrations
                     b.Property<int?>("ItemID")
                         .HasColumnType("int");
 
+                    b.Property<string>("ItemName")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
                     b.Property<int>("Quantity")
                         .HasColumnType("int");
 
@@ -550,12 +554,12 @@ namespace PrintTrack.Migrations
                             IsActive = true,
                             OptionKey = "Black & White",
                             ServiceType = "Printing",
-                            UnitPrice = 1.50m
+                            UnitPrice = 3.00m
                         },
                         new
                         {
                             ServicePriceID = 2,
-                            IsActive = true,
+                            IsActive = false,
                             OptionKey = "Colored",
                             ServiceType = "Printing",
                             UnitPrice = 2.50m
@@ -566,12 +570,12 @@ namespace PrintTrack.Migrations
                             IsActive = true,
                             OptionKey = "Black & White",
                             ServiceType = "Photocopy",
-                            UnitPrice = 0.50m
+                            UnitPrice = 2.00m
                         },
                         new
                         {
                             ServicePriceID = 4,
-                            IsActive = true,
+                            IsActive = false,
                             OptionKey = "Colored",
                             ServiceType = "Photocopy",
                             UnitPrice = 2.00m
@@ -583,6 +587,54 @@ namespace PrintTrack.Migrations
                             OptionKey = "Default",
                             ServiceType = "Lamination",
                             UnitPrice = 5.00m
+                        },
+                        new
+                        {
+                            ServicePriceID = 6,
+                            IsActive = true,
+                            OptionKey = "Colored - Low",
+                            ServiceType = "Printing",
+                            UnitPrice = 5.00m
+                        },
+                        new
+                        {
+                            ServicePriceID = 7,
+                            IsActive = true,
+                            OptionKey = "Colored - Medium",
+                            ServiceType = "Printing",
+                            UnitPrice = 10.00m
+                        },
+                        new
+                        {
+                            ServicePriceID = 8,
+                            IsActive = true,
+                            OptionKey = "Colored - Full",
+                            ServiceType = "Printing",
+                            UnitPrice = 15.00m
+                        },
+                        new
+                        {
+                            ServicePriceID = 9,
+                            IsActive = true,
+                            OptionKey = "Colored - Low",
+                            ServiceType = "Photocopy",
+                            UnitPrice = 5.00m
+                        },
+                        new
+                        {
+                            ServicePriceID = 10,
+                            IsActive = true,
+                            OptionKey = "Colored - Medium",
+                            ServiceType = "Photocopy",
+                            UnitPrice = 10.00m
+                        },
+                        new
+                        {
+                            ServicePriceID = 11,
+                            IsActive = true,
+                            OptionKey = "Colored - Full",
+                            ServiceType = "Photocopy",
+                            UnitPrice = 15.00m
                         });
                 });
 
@@ -833,7 +885,7 @@ namespace PrintTrack.Migrations
                     b.HasOne("PrintTrack.Models.Inventory", "Item")
                         .WithMany()
                         .HasForeignKey("ItemID")
-                        .OnDelete(DeleteBehavior.Cascade);
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("PrintTrack.Models.Sales", "Sale")
                         .WithMany("SalesDetails")

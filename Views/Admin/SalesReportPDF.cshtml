@@ -288,9 +288,13 @@
                                     {
                                         @PrintTrack.Services.PaperVariantCatalog.FormatDisplayName(detail.Item)
                                     }
-                                    else
+                                    else if (!string.IsNullOrEmpty(detail.ServiceType))
                                     {
                                         @detail.ServiceType
+                                    }
+                                    else
+                                    {
+                                        @detail.ItemName
                                     }
                                 </td>
                                 <td>

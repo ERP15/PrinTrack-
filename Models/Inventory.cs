@@ -15,6 +15,9 @@ namespace PrintTrack.Models
 
         public int CategoryID { get; set; }
 
+        [StringLength(100)]
+        public string? PaperType { get; set; }
+
         public string? Size { get; set; }
 
         public string? Color { get; set; }

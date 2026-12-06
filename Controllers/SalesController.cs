@@ -26,9 +26,16 @@ namespace PrintTrack.Controllers
         {
             "A4", "A3", "Short", "Long", "Legal"
         };
+        private static readonly HashSet<string> ValidLaminationSizes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "A4", "A3", "Short", "Long", "Legal", "ID Size", "Roll"
+        };
         private static readonly HashSet<string> ValidPrintColors = new(StringComparer.Ordinal)
         {
-            "Black & White", "Colored"
+            "Black & White",
+            "Colored - Low",
+            "Colored - Medium",
+            "Colored - Full"
         };
         private static readonly HashSet<string> ValidPrintSides = new(StringComparer.Ordinal)
         {
@@ -121,7 +128,9 @@ namespace PrintTrack.Controllers
 
                 if (request.GrandTotal <= 0 || cartItems.Any(item =>
                     item.Quantity < 1 ||
-                    item.Quantity > MaxServiceUnits ||
+                    (item.Quantity > MaxServiceUnits &&
+                     item.ServiceType != "Printing" &&
+                     item.ServiceType != "Photocopy") ||
                     item.UnitPrice <= 0 ||
                     item.SubTotal <= 0))
                 {
@@ -203,13 +212,23 @@ namespace PrintTrack.Controllers
                         .Where(item => item.ItemID.HasValue)
                         .Select(item => item.ItemID!.Value)
                         .Distinct()
+                        .ToList();
+
+                    var requestedPaperItemIds = cartItems
+                        .Where(item => item.ServiceType == "Printing" || item.ServiceType == "Photocopy")
+                        .Select(item => TryGetPaperItemId(item.ServiceDetails, out var paperItemId) ? (int?)paperItemId : null)
+                        .Where(itemId => itemId.HasValue)
+                        .Select(itemId => itemId!.Value);
+
+                    var inventoryIdsToLock = retailItemIds
+                        .Concat(requestedPaperItemIds)
+                        .Distinct()
                         .OrderBy(id => id)
                         .ToList();
 
-                    // Lock affected inventory rows in ascending ItemID order inside the transaction
-                    // to prevent overselling and avoid deadlocks under concurrent checkouts.
-                    var lockedInventory = new Dictionary<int, Inventory>(retailItemIds.Count);
-                    foreach (var itemId in retailItemIds)
+                    // Lock all affected inventory rows in ascending ItemID order to prevent overselling.
+                    var lockedInventory = new Dictionary<int, Inventory>(inventoryIdsToLock.Count);
+                    foreach (var itemId in inventoryIdsToLock)
                     {
                         var lockedItem = _context.Inventory
                             .FromSqlRaw("SELECT * FROM `Inventory` WHERE `ItemID` = {0} FOR UPDATE", itemId)
@@ -271,6 +290,7 @@ namespace PrintTrack.Controllers
                             validatedLines.Add(new SalesDetails
                             {
                                 ItemID = inventoryItem.ItemID,
+                                ItemName = PaperVariantCatalog.FormatDisplayName(inventoryItem),
                                 Quantity = item.Quantity,
                                 UnitPrice = trustedUnitPrice,
                                 SubTotal = trustedSubTotal,
@@ -292,6 +312,40 @@ namespace PrintTrack.Controllers
                             }
 
                             validatedLines.Add(validatedServiceLine!);
+                        }
+                    }
+
+                    var requestedPaperQuantities = new Dictionary<int, long>();
+                    foreach (var line in validatedLines.Where(line =>
+                                 line.ServiceType == "Printing" || line.ServiceType == "Photocopy"))
+                    {
+                        if (!TryGetPaperUsage(line.ServiceDetails, out var paperItemId, out var paperSheets) ||
+                            line.Quantity != paperSheets ||
+                            !lockedInventory.TryGetValue(paperItemId, out var paperItem))
+                        {
+                            return Json(new { success = false, message = "Unable to verify the selected paper stock." });
+                        }
+
+                        requestedPaperQuantities.TryGetValue(paperItemId, out var cumulativeSheets);
+                        cumulativeSheets += paperSheets;
+                        if (cumulativeSheets > paperItem.Quantity)
+                        {
+                            return Json(new { success = false, message = $"Not enough paper stock for {paperItem.ItemName}." });
+                        }
+
+                        requestedPaperQuantities[paperItemId] = cumulativeSheets;
+                    }
+
+                    foreach (var paperRequirement in requestedPaperQuantities)
+                    {
+                        requestedRetailQuantities.TryGetValue(paperRequirement.Key, out var retailQuantity);
+                        if (paperRequirement.Value + retailQuantity > lockedInventory[paperRequirement.Key].Quantity)
+                        {
+                            return Json(new
+                            {
+                                success = false,
+                                message = $"Not enough combined stock for {lockedInventory[paperRequirement.Key].ItemName}."
+                            });
                         }
                     }
 
@@ -329,6 +383,7 @@ namespace PrintTrack.Controllers
 
                     // Save sale details and update inventory
                     var stockChanges = new List<object>();
+                    var paperStockChanges = new List<object>();
                     foreach (var line in validatedLines)
                     {
                         line.SaleID = sale.SaleID;
@@ -386,6 +441,46 @@ namespace PrintTrack.Controllers
                         }
                     }
 
+                    foreach (var requirement in requestedPaperQuantities.OrderBy(entry => entry.Key))
+                    {
+                        var inventoryItem = lockedInventory[requirement.Key];
+                        var previousQuantity = inventoryItem.Quantity;
+                        inventoryItem.Quantity -= (int)requirement.Value;
+                        inventoryItem.Status ??= "Active";
+                        if (inventoryItem.Quantity <= inventoryItem.ReorderLevel)
+                        {
+                            inventoryItem.Status = "Low Stock";
+                        }
+
+                        var displayName = PaperVariantCatalog.FormatDisplayName(inventoryItem);
+                        var movementItemName = displayName.Length <= 100 ? displayName : displayName.Substring(0, 100);
+
+                        paperStockChanges.Add(new
+                        {
+                            inventoryItem.ItemID,
+                            ItemName = displayName,
+                            inventoryItem.Category,
+                            Variant = PaperVariantCatalog.FormatVariantSummary(inventoryItem),
+                            PreviousQuantity = previousQuantity,
+                            NewQuantity = inventoryItem.Quantity,
+                            PaperSheetsUsed = requirement.Value
+                        });
+
+                        _context.StockMovements.Add(new StockMovement
+                        {
+                            ItemID = inventoryItem.ItemID,
+                            ItemName = movementItemName,
+                            UserId = userId,
+                            SaleID = sale.SaleID,
+                            ChangeType = "Sale",
+                            PreviousQuantity = previousQuantity,
+                            NewQuantity = inventoryItem.Quantity,
+                            QuantityChange = inventoryItem.Quantity - previousQuantity,
+                            Reason = $"Paper sheets used for Sale #{sale.SaleID}",
+                            CreatedAt = sale.TransactionDate
+                        });
+                    }
+
                     _context.SaveChanges();
                     _context.AuditLogs.Add(AuditLogHelper.CreateEntry(
                         actor: User,
@@ -399,7 +494,8 @@ namespace PrintTrack.Controllers
                             sale.PaymentStatus,
                             sale.ClientName,
                             ItemCount = validatedLines.Count,
-                            RetailStockChanges = stockChanges
+                            RetailStockChanges = stockChanges,
+                            PaperStockChanges = paperStockChanges
                         },
                         timestamp: sale.TransactionDate,
                         explicitUserId: userId));
@@ -490,30 +586,27 @@ namespace PrintTrack.Controllers
 
                 var root = serviceDoc.RootElement;
                 decimal trustedUnitPrice;
+                var priceCoversWholeService = false;
                 string normalizedDetails;
 
                 if (serviceType == "Printing" || serviceType == "Photocopy")
                 {
-                    if (printablePaperCategoryIds == null || printablePaperCategoryIds.Count == 0)
-                    {
-                        errorMessage = "Printable paper category not found.";
-                        return false;
-                    }
-
                     if (!TryGetPositiveIntProperty(root, "PaperType", allowString: true, out var paperItemId))
                     {
                         errorMessage = "A valid paper item is required.";
                         return false;
                     }
 
+                    var expectedCategoryKey = serviceType == "Printing" ? "printing" : "photocopy";
                     var paperItem = _context.Inventory
                         .AsNoTracking()
+                        .Include(i => i.CategoryNavigation)
                         .FirstOrDefault(i =>
                             i.ItemID == paperItemId &&
-                            printablePaperCategoryIds.Contains(i.CategoryID) &&
                             (i.Status == null || i.Status == "Active" || i.Status == "Low Stock"));
 
-                    if (paperItem == null)
+                    if (paperItem == null ||
+                        PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(paperItem) != expectedCategoryKey)
                     {
                         errorMessage = "Selected paper item is invalid or unavailable.";
                         return false;
@@ -560,7 +653,16 @@ namespace PrintTrack.Controllers
                     }
 
                     var totalPages = (long)pageCount * copies;
+                    var sheetsPerCopy = printSide == "Back-to-Back" ? (pageCount + 1L) / 2 : pageCount;
+                    var totalPaperSheets = sheetsPerCopy * copies;
+                    if (totalPaperSheets != submittedItem.Quantity)
+                    {
+                        errorMessage = "Paper sheet quantity must match the selected pages, copies, and print side.";
+                        return false;
+                    }
+
                     trustedUnitPrice = Math.Round(priceEntry.UnitPrice * totalPages, 2, MidpointRounding.AwayFromZero);
+                    priceCoversWholeService = true;
 
                     normalizedDetails = JsonSerializer.Serialize(new
                     {
@@ -571,20 +673,14 @@ namespace PrintTrack.Controllers
                         PageCount = pageCount,
                         Copies = copies,
                         PrintSide = printSide,
-                        PaperNeeded = totalPages
+                        PaperNeeded = totalPaperSheets
                     });
                 }
                 else if (serviceType == "Lamination")
                 {
-                    if (!TryGetStringProperty(root, "LaminationType", out var laminationType) || !ValidLaminationTypes.Contains(laminationType))
+                    if (!TryGetStringProperty(root, "Size", out var laminationSize))
                     {
-                        errorMessage = "Invalid lamination type selected.";
-                        return false;
-                    }
-
-                    if (!TryGetStringProperty(root, "Size", out var laminationSize) || !ValidPaperSizes.Contains(laminationSize))
-                    {
-                        errorMessage = "Invalid lamination size selected.";
+                        errorMessage = "Please select a lamination size.";
                         return false;
                     }
 
@@ -594,23 +690,73 @@ namespace PrintTrack.Controllers
                         return false;
                     }
 
-                    var priceEntry = activeServicePrices.FirstOrDefault(sp =>
-                        string.Equals(sp.ServiceType, "Lamination", StringComparison.Ordinal) &&
-                        string.Equals(sp.OptionKey, "Default", StringComparison.Ordinal));
-
-                    if (priceEntry == null || priceEntry.UnitPrice <= 0)
+                    if (laminationItems != submittedItem.Quantity)
                     {
-                        errorMessage = "Pricing configuration for Lamination was not found.";
+                        errorMessage = "Lamination items count must match the cart quantity.";
                         return false;
                     }
 
-                    trustedUnitPrice = Math.Round(priceEntry.UnitPrice * laminationItems, 2, MidpointRounding.AwayFromZero);
+                    TryGetPositiveIntProperty(root, "LaminationItemId", allowString: true, out var laminationItemId);
+                    TryGetStringProperty(root, "LaminationItemLabel", out var laminationItemLabel);
+
+                    // Resolve actual Lamination size and price configured in Admin Inventory -> Lamination
+                    var laminationInventoryItems = _context.Inventory
+                        .AsNoTracking()
+                        .Include(i => i.CategoryNavigation)
+                        .Where(i => i.Status == null || i.Status == "Active" || i.Status == "Low Stock")
+                        .ToList()
+                        .Where(i => PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(i) == "lamination")
+                        .ToList();
+
+                    Inventory? matchedLaminationItem = null;
+                    if (laminationItemId > 0)
+                    {
+                        matchedLaminationItem = laminationInventoryItems.FirstOrDefault(i => i.ItemID == laminationItemId);
+                    }
+                    matchedLaminationItem ??= laminationInventoryItems.FirstOrDefault(i =>
+                        !string.IsNullOrWhiteSpace(i.Size) &&
+                        string.Equals(i.Size.Trim(), laminationSize, StringComparison.OrdinalIgnoreCase));
+
+                    if (matchedLaminationItem != null && matchedLaminationItem.UnitPrice > 0)
+                    {
+                        trustedUnitPrice = Math.Round(matchedLaminationItem.UnitPrice, 2, MidpointRounding.AwayFromZero);
+                        laminationItemId = matchedLaminationItem.ItemID;
+                        if (string.IsNullOrWhiteSpace(laminationItemLabel))
+                        {
+                            laminationItemLabel = PaperVariantCatalog.FormatDisplayName(matchedLaminationItem);
+                        }
+                        if (!string.IsNullOrWhiteSpace(matchedLaminationItem.Size))
+                        {
+                            laminationSize = matchedLaminationItem.Size.Trim();
+                        }
+                    }
+                    else
+                    {
+                        if (!ValidLaminationSizes.Contains(laminationSize))
+                        {
+                            errorMessage = "Invalid lamination size selected.";
+                            return false;
+                        }
+
+                        var priceEntry = activeServicePrices.FirstOrDefault(sp =>
+                            string.Equals(sp.ServiceType, "Lamination", StringComparison.Ordinal) &&
+                            string.Equals(sp.OptionKey, "Default", StringComparison.Ordinal));
+
+                        if (priceEntry == null || priceEntry.UnitPrice <= 0)
+                        {
+                            errorMessage = "Pricing configuration for Lamination was not found.";
+                            return false;
+                        }
+
+                        trustedUnitPrice = Math.Round(priceEntry.UnitPrice, 2, MidpointRounding.AwayFromZero);
+                    }
 
                     normalizedDetails = JsonSerializer.Serialize(new
                     {
-                        LaminationType = laminationType,
+                        LaminationItemId = laminationItemId > 0 ? laminationItemId.ToString() : null,
+                        LaminationItemLabel = string.IsNullOrWhiteSpace(laminationItemLabel) ? null : laminationItemLabel,
                         Size = laminationSize,
-                        Items = laminationItems
+                        Items = submittedItem.Quantity
                     });
                 }
                 else
@@ -631,7 +777,9 @@ namespace PrintTrack.Controllers
                     return false;
                 }
 
-                var trustedSubTotal = Math.Round(trustedUnitPrice * submittedItem.Quantity, 2, MidpointRounding.AwayFromZero);
+                var trustedSubTotal = priceCoversWholeService
+                    ? trustedUnitPrice
+                    : Math.Round(trustedUnitPrice * submittedItem.Quantity, 2, MidpointRounding.AwayFromZero);
                 if (trustedSubTotal <= 0 || trustedSubTotal > MaxTransactionAmount)
                 {
                     errorMessage = "Calculated service subtotal exceeds maximum allowed limit.";
@@ -662,6 +810,56 @@ namespace PrintTrack.Controllers
                 };
 
                 return true;
+            }
+        }
+
+        private static bool TryGetPaperItemId(string? serviceDetails, out int paperItemId)
+        {
+            paperItemId = 0;
+            if (string.IsNullOrWhiteSpace(serviceDetails))
+            {
+                return false;
+            }
+
+            try
+            {
+                using var serviceDoc = JsonDocument.Parse(serviceDetails);
+                return serviceDoc.RootElement.ValueKind == JsonValueKind.Object &&
+                       TryGetPositiveIntProperty(serviceDoc.RootElement, "PaperType", allowString: true, out paperItemId);
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+
+        private static bool TryGetPaperUsage(string? serviceDetails, out int paperItemId, out long paperSheets)
+        {
+            paperItemId = 0;
+            paperSheets = 0;
+            if (string.IsNullOrWhiteSpace(serviceDetails))
+            {
+                return false;
+            }
+
+            try
+            {
+                using var serviceDoc = JsonDocument.Parse(serviceDetails);
+                var root = serviceDoc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object ||
+                    !TryGetPositiveIntProperty(root, "PaperType", allowString: true, out paperItemId) ||
+                    !TryGetPropertyIgnoreCase(root, "PaperNeeded", out var paperNeeded) ||
+                    paperNeeded.ValueKind != JsonValueKind.Number ||
+                    !paperNeeded.TryGetInt64(out paperSheets))
+                {
+                    return false;
+                }
+
+                return paperSheets > 0;
+            }
+            catch (JsonException)
+            {
+                return false;
             }
         }
 
@@ -772,6 +970,141 @@ namespace PrintTrack.Controllers
             }
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult UpdatePrintingPrices([FromBody] List<ServicePriceUpdateRequest>? updates)
+        {
+            if (updates == null || updates.Count == 0 ||
+                updates.Any(update =>
+                    (update.ServiceType != "Printing" && update.ServiceType != "Photocopy") ||
+                    !ValidPrintColors.Contains(update.OptionKey) ||
+                    update.UnitPrice < 0.01m ||
+                    update.UnitPrice > MaxTransactionAmount ||
+                    update.UnitPrice != decimal.Round(update.UnitPrice, 2, MidpointRounding.AwayFromZero)))
+            {
+                return BadRequest(new { success = false, message = "Valid printing and photocopy prices are required." });
+            }
+
+            var requestedKeys = updates
+                .Select(update => $"{update.ServiceType}\u001f{update.OptionKey}")
+                .ToList();
+            if (requestedKeys.Distinct(StringComparer.Ordinal).Count() != requestedKeys.Count)
+            {
+                return BadRequest(new { success = false, message = "Each service coverage price can only be updated once." });
+            }
+
+            using var transaction = _context.Database.BeginTransaction();
+            var prices = _context.ServicePrices
+                .Where(price => price.IsActive &&
+                    (price.ServiceType == "Printing" || price.ServiceType == "Photocopy"))
+                .ToList();
+
+            if (prices.Count != updates.Count ||
+                prices.Any(price => !requestedKeys.Contains($"{price.ServiceType}\u001f{price.OptionKey}", StringComparer.Ordinal)))
+            {
+                return BadRequest(new { success = false, message = "The existing printing and photocopy price options have changed. Reload and try again." });
+            }
+
+            var beforeValues = prices.Select(price => new
+            {
+                price.ServiceType,
+                price.OptionKey,
+                price.UnitPrice
+            }).ToList();
+
+            foreach (var price in prices)
+            {
+                var update = updates.Single(item =>
+                    item.ServiceType == price.ServiceType &&
+                    item.OptionKey == price.OptionKey);
+                price.UnitPrice = update.UnitPrice;
+            }
+
+            _context.SaveChanges();
+            _context.AuditLogs.Add(AuditLogHelper.CreateEntry(
+                actor: User,
+                action: "Updated Printing and Photocopy service prices.",
+                entityType: "ServicePrice",
+                entityId: null,
+                beforeValues: beforeValues,
+                afterValues: prices.Select(price => new
+                {
+                    price.ServiceType,
+                    price.OptionKey,
+                    price.UnitPrice
+                }).ToList()));
+            _context.SaveChanges();
+            transaction.Commit();
+
+            return Json(new { success = true, message = "Printing and photocopy prices updated successfully." });
+        }
+
+        public sealed class LaminationItemPriceUpdateRequest
+        {
+            public int ItemID { get; set; }
+            public decimal UnitPrice { get; set; }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult UpdateLaminationPrice([FromBody] List<LaminationItemPriceUpdateRequest>? updates)
+        {
+            if (updates == null || updates.Count == 0 ||
+                updates.Any(update =>
+                    update.ItemID <= 0 ||
+                    update.UnitPrice < 0.01m ||
+                    update.UnitPrice > MaxTransactionAmount ||
+                    update.UnitPrice != decimal.Round(update.UnitPrice, 2, MidpointRounding.AwayFromZero)))
+            {
+                return BadRequest(new { success = false, message = "Valid lamination prices of at least ₱0.01 are required." });
+            }
+
+            if (updates.Select(u => u.ItemID).Distinct().Count() != updates.Count)
+            {
+                return BadRequest(new { success = false, message = "Each lamination item price can only be updated once." });
+            }
+
+            var requestedIds = updates.Select(u => u.ItemID).ToList();
+
+            using var transaction = _context.Database.BeginTransaction();
+            var items = _context.Inventory
+                .Include(i => i.CategoryNavigation)
+                .Where(i => requestedIds.Contains(i.ItemID))
+                .ToList()
+                .Where(i => PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(i) == "lamination")
+                .ToList();
+
+            if (items.Count != updates.Count)
+            {
+                return BadRequest(new { success = false, message = "One or more lamination items could not be found." });
+            }
+
+            var beforeValues = items.Select(i => new { i.ItemID, i.ItemName, i.Size, i.UnitPrice }).ToList();
+
+            foreach (var item in items)
+            {
+                var update = updates.Single(u => u.ItemID == item.ItemID);
+                item.UnitPrice = update.UnitPrice;
+            }
+
+            _context.SaveChanges();
+            _context.AuditLogs.Add(AuditLogHelper.CreateEntry(
+                actor: User,
+                action: "Updated Lamination service prices.",
+                entityType: "Inventory",
+                entityId: null,
+                beforeValues: beforeValues,
+                afterValues: items.Select(i => new { i.ItemID, i.ItemName, i.Size, i.UnitPrice }).ToList()));
+            _context.SaveChanges();
+            transaction.Commit();
+
+            return Json(new
+            {
+                success = true,
+                message = "Lamination prices updated successfully."
+            });
+        }
+
         [HttpGet]
         public JsonResult GetAllItems()
         {
@@ -779,12 +1112,15 @@ namespace PrintTrack.Controllers
             {
                 var rawItems = _context.Inventory
                     .AsNoTracking()
+                    .Include(i => i.CategoryNavigation)
                     .Where(i => i.Status == null || i.Status == "Active" || i.Status == "Low Stock")
                     .OrderBy(i => i.Category)
                     .ThenBy(i => i.Size)
                     .ThenBy(i => i.Layer)
                     .ThenBy(i => i.Color)
                     .ThenBy(i => i.ItemName)
+                    .ToList()
+                    .Where(i => PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(i) == "retail")
                     .ToList();
 
                 var items = rawItems.Select(i => new
@@ -792,9 +1128,11 @@ namespace PrintTrack.Controllers
                     i.ItemID,
                     ItemName = PaperVariantCatalog.FormatDisplayName(i),
                     i.Category,
+                    i.PaperType,
                     i.Size,
                     i.Layer,
                     i.Color,
+                    i.Unit,
                     Variant = PaperVariantCatalog.FormatVariantSummary(i),
                     i.UnitPrice,
                     i.Quantity
@@ -822,6 +1160,7 @@ namespace PrintTrack.Controllers
 
                 var rawItems = _context.Inventory
                     .AsNoTracking()
+                    .Include(i => i.CategoryNavigation)
                     .Where(i =>
                         (EF.Functions.Like(i.ItemName, $"%{normalized}%")
                          || (i.Category != null && EF.Functions.Like(i.Category, $"%{normalized}%"))
@@ -836,6 +1175,8 @@ namespace PrintTrack.Controllers
                     .ThenBy(i => i.Layer)
                     .ThenBy(i => i.Color)
                     .ThenBy(i => i.ItemName)
+                    .ToList()
+                    .Where(i => PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(i) == "retail")
                     .ToList();
 
                 var items = rawItems.Select(i => new
@@ -843,9 +1184,11 @@ namespace PrintTrack.Controllers
                     i.ItemID,
                     ItemName = PaperVariantCatalog.FormatDisplayName(i),
                     i.Category,
+                    i.PaperType,
                     i.Size,
                     i.Layer,
                     i.Color,
+                    i.Unit,
                     Variant = PaperVariantCatalog.FormatVariantSummary(i),
                     i.UnitPrice,
                     i.Quantity
@@ -859,46 +1202,75 @@ namespace PrintTrack.Controllers
             }
         }
 
-        // NEW: Get paper items for printing
+        // Get paper items strictly matching the Printing or Photocopy inventory category
         [HttpGet]
-        public JsonResult GetPaperItems()
+        public JsonResult GetPaperItems(string? serviceType = null)
         {
             try
             {
-                var printableCategoryIds = _context.Categories
-                    .AsNoTracking()
-                    .Where(c =>
-                        c.CategoryName == PaperVariantCatalog.BondPaper ||
-                        c.CategoryName == PaperVariantCatalog.CopyPaper70Gsm ||
-                        c.CategoryName == "Copy Paper" ||
-                        c.CategoryName == "Copy Paper - 70 GSM")
-                    .Select(c => c.CategoryID)
-                    .ToList();
-
-                if (printableCategoryIds.Count == 0)
-                {
-                    return Json(new { error = "Printable paper category not found" });
-                }
+                var targetKey = string.Equals(serviceType?.Trim(), "Photocopy", StringComparison.OrdinalIgnoreCase)
+                    ? "photocopy"
+                    : "printing";
 
                 var rawPaperItems = _context.Inventory
                     .AsNoTracking()
-                    .Where(i => printableCategoryIds.Contains(i.CategoryID)
-                        && (i.Status == null || i.Status == "Active" || i.Status == "Low Stock"))
-                    .OrderBy(i => i.Category)
+                    .Include(i => i.CategoryNavigation)
+                    .Where(i => i.Status == null || i.Status == "Active" || i.Status == "Low Stock")
+                    .OrderBy(i => i.PaperType)
                     .ThenBy(i => i.Size)
                     .ThenBy(i => i.Color)
                     .ThenBy(i => i.ItemName)
+                    .ToList()
+                    .Where(i => PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(i) == targetKey)
                     .ToList();
 
                 var paperItems = rawPaperItems.Select(i => new
                 {
                     itemId = i.ItemID,
                     itemName = PaperVariantCatalog.FormatDisplayName(i),
+                    paperType = i.PaperType ?? string.Empty,
+                    size = i.Size ?? string.Empty,
+                    color = i.Color ?? string.Empty,
+                    layer = i.Layer ?? string.Empty,
                     unitPrice = i.UnitPrice,
                     quantity = i.Quantity
                 }).ToList();
 
                 return Json(paperItems);
+            }
+            catch (Exception ex)
+            {
+                return Json(new { error = ex.Message });
+            }
+        }
+
+        // Get inventory items strictly assigned to the Lamination category
+        [HttpGet]
+        public JsonResult GetLaminationItems()
+        {
+            try
+            {
+                var rawLaminationItems = _context.Inventory
+                    .AsNoTracking()
+                    .Include(i => i.CategoryNavigation)
+                    .Where(i => i.Status == null || i.Status == "Active" || i.Status == "Low Stock")
+                    .OrderBy(i => i.Size)
+                    .ThenBy(i => i.ItemName)
+                    .ToList()
+                    .Where(i => PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(i) == "lamination")
+                    .ToList();
+
+                var laminationItems = rawLaminationItems.Select(i => new
+                {
+                    itemId = i.ItemID,
+                    itemName = PaperVariantCatalog.FormatDisplayName(i),
+                    size = i.Size ?? string.Empty,
+                    color = i.Color ?? string.Empty,
+                    unitPrice = i.UnitPrice,
+                    quantity = i.Quantity
+                }).ToList();
+
+                return Json(laminationItems);
             }
             catch (Exception ex)
             {

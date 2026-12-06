@@ -11,6 +11,10 @@ namespace PrintTrack.Services
         public IReadOnlyDictionary<string, IReadOnlyList<string>> LayerColors { get; init; } =
             new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
 
+        // Optional: Size -> fixed Unit (e.g. Lamination Film: ID Size/A4 -> Pack, Roll -> Roll)
+        public IReadOnlyDictionary<string, string> SizeUnits { get; init; } =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
         public bool RequiresSize => Sizes.Count > 0;
         public bool RequiresLayer => Layers.Count > 0;
         public bool RequiresColor => Colors.Count > 0 || LayerColors.Count > 0;
@@ -33,6 +37,7 @@ namespace PrintTrack.Services
         public const string CarbonlessPaper = "Carbonless Paper";
         public const string CopyPaper70Gsm = "Copy Paper \u2013 70 GSM";
         public const string Newsprint = "Newsprint";
+        public const string LaminationFilm = "Lamination Film";
 
         private static readonly string[] BondColors = { "White", "Yellow", "Blue", "Green", "Pink" };
         private static readonly string[] CarbonlessTopColors = { "White" };
@@ -69,6 +74,17 @@ namespace PrintTrack.Services
                 {
                     CategoryName = Newsprint,
                     Sizes = new[] { "Short", "Long" }
+                },
+                [LaminationFilm] = new PaperCategoryRule
+                {
+                    CategoryName = LaminationFilm,
+                    Sizes = new[] { "ID Size", "A4", "Roll" },
+                    SizeUnits = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["ID Size"] = "Pack",
+                        ["A4"] = "Pack",
+                        ["Roll"] = "Roll"
+                    }
                 }
             };
 
@@ -77,7 +93,8 @@ namespace PrintTrack.Services
             BondPaper,
             CarbonlessPaper,
             CopyPaper70Gsm,
-            Newsprint
+            Newsprint,
+            LaminationFilm
         };
 
         public static string NormalizeCategoryName(string? categoryName)
@@ -105,7 +122,31 @@ namespace PrintTrack.Services
                 return Newsprint;
             }
 
+            if (trimmed.Equals(LaminationFilm, StringComparison.OrdinalIgnoreCase))
+            {
+                return LaminationFilm;
+            }
+
             return trimmed;
+        }
+
+        /// <summary>
+        /// Returns the fixed unit for a category/size pair when the category defines one
+        /// (e.g. Lamination Film: ID Size/A4 -> Pack, Roll -> Roll).
+        /// </summary>
+        public static bool TryGetFixedUnit(string? categoryName, string? size, out string unit)
+        {
+            unit = string.Empty;
+            if (string.IsNullOrWhiteSpace(size) ||
+                !TryGetRule(categoryName, out var rule) ||
+                rule == null ||
+                !rule.SizeUnits.TryGetValue(size.Trim(), out var fixedUnit))
+            {
+                return false;
+            }
+
+            unit = fixedUnit;
+            return true;
         }
 
         public static bool TryGetRule(string? categoryName, out PaperCategoryRule? rule)
@@ -127,6 +168,7 @@ namespace PrintTrack.Services
                     layers = rule.Layers,
                     colors = rule.Colors,
                     layerColors = rule.LayerColors,
+                    sizeUnits = rule.SizeUnits,
                     requiresSize = rule.RequiresSize,
                     requiresLayer = rule.RequiresLayer,
                     requiresColor = rule.RequiresColor
@@ -262,6 +304,98 @@ namespace PrintTrack.Services
             return $"{canonicalCategory}|{normalizedSize}|{normalizedLayer}|{normalizedColor}";
         }
 
+        public static IReadOnlyList<string> ReportCategories { get; } = new[]
+        {
+            "Retail Products",
+            "Printing",
+            "Photocopy",
+            "Lamination"
+        };
+
+        public static string ResolvePrimaryInventoryCategoryKey(Inventory? item)
+        {
+            if (item == null)
+            {
+                return "retail";
+            }
+
+            return ResolvePrimaryInventoryCategoryKey(item.CategoryNavigation?.CategoryName ?? item.Category);
+        }
+
+        public static string ResolvePrimaryInventoryCategoryKey(string? rawCategoryName)
+        {
+            var categoryName = (rawCategoryName ?? string.Empty).Trim();
+
+            if (categoryName.Equals("Printing", StringComparison.OrdinalIgnoreCase))
+            {
+                return "printing";
+            }
+
+            if (categoryName.Equals("Photocopy", StringComparison.OrdinalIgnoreCase))
+            {
+                return "photocopy";
+            }
+
+            if (categoryName.Equals("Lamination", StringComparison.OrdinalIgnoreCase) ||
+                categoryName.Contains("Lamination", StringComparison.OrdinalIgnoreCase))
+            {
+                return "lamination";
+            }
+
+            // Retail Products and any legacy non-service categories belong strictly to "retail"
+            return "retail";
+        }
+
+        public static string ResolvePrimaryInventoryCategoryLabel(Inventory? item)
+        {
+            return ResolvePrimaryInventoryCategoryKey(item) switch
+            {
+                "printing" => "Printing",
+                "photocopy" => "Photocopy",
+                "lamination" => "Lamination",
+                _ => "Retail Products"
+            };
+        }
+
+        public static bool TryParseReportCategoryKey(string? categoryFilter, out string key)
+        {
+            var trimmed = (categoryFilter ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(trimmed))
+            {
+                key = string.Empty;
+                return false;
+            }
+
+            if (trimmed.Equals("Retail Products", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Equals("retail", StringComparison.OrdinalIgnoreCase))
+            {
+                key = "retail";
+                return true;
+            }
+
+            if (trimmed.Equals("Printing", StringComparison.OrdinalIgnoreCase))
+            {
+                key = "printing";
+                return true;
+            }
+
+            if (trimmed.Equals("Photocopy", StringComparison.OrdinalIgnoreCase))
+            {
+                key = "photocopy";
+                return true;
+            }
+
+            if (trimmed.Equals("Lamination", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Contains("Lamination", StringComparison.OrdinalIgnoreCase))
+            {
+                key = "lamination";
+                return true;
+            }
+
+            key = ResolvePrimaryInventoryCategoryKey(trimmed);
+            return true;
+        }
+
         public static string FormatVariantSummary(Inventory? item)
         {
             if (item == null)
@@ -269,7 +403,16 @@ namespace PrintTrack.Services
                 return string.Empty;
             }
 
-            return FormatVariantSummary(item.Size, item.Layer, item.Color);
+            var baseSummary = FormatVariantSummary(item.Size, item.Layer, item.Color);
+            if (!string.IsNullOrWhiteSpace(item.PaperType))
+            {
+                var paperType = item.PaperType.Trim();
+                return string.IsNullOrWhiteSpace(baseSummary)
+                    ? paperType
+                    : $"{paperType} / {baseSummary}";
+            }
+
+            return baseSummary;
         }
 
         public static string FormatVariantSummary(string? size, string? layer, string? color)

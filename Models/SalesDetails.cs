@@ -15,6 +15,9 @@ namespace PrintTrack.Models
         // Make ItemID nullable for services (they won't reference inventory)
         [ForeignKey(nameof(Item))]
         public int? ItemID { get; set; }
+
+        [StringLength(500)]
+        public string? ItemName { get; set; }
         
         [Required(ErrorMessage = "Quantity is required.")]
         [Range(1, int.MaxValue, ErrorMessage = "Quantity must be at least 1.")]

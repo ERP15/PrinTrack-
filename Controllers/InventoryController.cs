@@ -152,7 +152,7 @@ namespace PrintTrack.Controllers
                 explicitUserId: userId));
         }
 
-        public async Task<IActionResult> InventoryItems()
+        public async Task<IActionResult> InventoryItems(string? tab = null)
         {
             var items = await _context.Inventory
                 .Include(i => i.CategoryNavigation)
@@ -162,70 +162,237 @@ namespace PrintTrack.Controllers
                 .ThenBy(i => i.Color)
                 .ThenBy(i => i.ItemName)
                 .ToListAsync();
+
+            var normalizedTab = (tab ?? "all").Trim().ToLowerInvariant();
+            if (normalizedTab is not ("all" or "retail" or "printing" or "photocopy" or "lamination"))
+            {
+                normalizedTab = "all";
+            }
+
+            ViewBag.ActiveTab = normalizedTab;
+            ViewBag.ItemPrimaryCategoryKeys = items.ToDictionary(
+                i => i.ItemID,
+                i => PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(i));
+
             return View("~/Views/Admin/Inventory/InventoryItems.cshtml", items);
         }
 
-        //GET: Inventory/Create
-        public IActionResult Create()
+        private static string NormalizeInventoryFormCategory(string? category)
+        {
+            var normalized = (category ?? string.Empty).Trim().ToLowerInvariant();
+            return normalized switch
+            {
+                "printing" => "printing",
+                "photocopy" => "photocopy",
+                "lamination" => "lamination",
+                _ => "retail"
+            };
+        }
+
+        private List<Category> GetPaperTypeCategories()
+        {
+            return GetOrderedCategories()
+                .Where(c =>
+                {
+                    var name = PaperVariantCatalog.NormalizeCategoryName(c.CategoryName);
+                    return !name.Contains("Lamination", StringComparison.OrdinalIgnoreCase) &&
+                           !name.Equals("Retail Products", StringComparison.OrdinalIgnoreCase) &&
+                           !name.Equals("Printing", StringComparison.OrdinalIgnoreCase) &&
+                           !name.Equals("Photocopy", StringComparison.OrdinalIgnoreCase);
+                })
+                .ToList();
+        }
+
+        private void PopulateCreateFormViewBags(string formCategory, bool isCategoryLocked)
         {
             PopulateVariantViewBags();
+            ViewBag.PaperCategories = GetPaperTypeCategories();
+            ViewBag.SelectedFormCategory = formCategory;
+            ViewBag.IsCategoryLocked = isCategoryLocked;
+        }
+
+        private async Task<Category> GetOrCreateSystemCategoryAsync(string categoryName)
+        {
+            var existing = await _context.Categories
+                .FirstOrDefaultAsync(c => c.CategoryName == categoryName);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            var created = new Category { CategoryName = categoryName };
+            _context.Categories.Add(created);
+            await _context.SaveChangesAsync();
+            return created;
+        }
+
+        //GET: Inventory/Create
+        public IActionResult Create(string? category = null)
+        {
+            var hasExplicitCategory = !string.IsNullOrWhiteSpace(category);
+            var formCategory = NormalizeInventoryFormCategory(category);
+            PopulateCreateFormViewBags(formCategory, isCategoryLocked: hasExplicitCategory);
             return View("~/Views/Admin/Inventory/Create.cshtml");
         }
 
         //POST: Inventory/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(Inventory item)
+        public async Task<IActionResult> Create(Inventory item, string? inventoryCategory = null, string? isCategoryLockedFlag = null)
         {
             if (!TryGetCurrentUserId(out var currentUserId))
             {
                 return Forbid();
             }
 
-            // Validate that a valid category was selected
-            Category? category = null;
-            if (item.CategoryID <= 0)
-            {
-                ModelState.AddModelError("CategoryID", "Please select a valid category.");
-            }
-            else
-            {
-                category = await _context.Categories.FirstOrDefaultAsync(c => c.CategoryID == item.CategoryID);
-                if (category == null)
-                {
-                    ModelState.AddModelError("CategoryID", "Selected category does not exist.");
-                }
-            }
+            var formCategory = NormalizeInventoryFormCategory(inventoryCategory);
+            var isLocked = string.Equals(isCategoryLockedFlag, "true", StringComparison.OrdinalIgnoreCase);
 
+            Category? category = null;
             NormalizedPaperVariant? normalizedVariant = null;
-            if (category != null)
+
+            if (formCategory is "printing" or "photocopy")
             {
-                if (!PaperVariantCatalog.ValidateAndNormalize(
-                        category.CategoryName,
-                        item.Size,
-                        item.Layer,
-                        item.Color,
-                        out var validated,
-                        out var variantErrors))
+                var actualCategoryName = formCategory == "printing" ? "Printing" : "Photocopy";
+                category = await GetOrCreateSystemCategoryAsync(actualCategoryName);
+                item.CategoryID = category.CategoryID;
+                item.Category = actualCategoryName;
+                item.Unit = string.Empty;
+                ModelState.Remove(nameof(item.CategoryID));
+                ModelState.Remove(nameof(item.Unit));
+
+                var selectedPaperType = PaperVariantCatalog.NormalizeCategoryName(item.PaperType);
+                if (string.IsNullOrWhiteSpace(selectedPaperType))
                 {
-                    foreach (var (field, message) in variantErrors)
-                    {
-                        ModelState.AddModelError(field, message);
-                    }
+                    ModelState.AddModelError("PaperType", "Please select a type of paper.");
                 }
                 else
                 {
-                    normalizedVariant = validated;
-                    item.Category = validated.CategoryName;
-                    item.Size = validated.Size;
-                    item.Layer = validated.Layer;
-                    item.Color = validated.Color;
-                    item.VariantKey = validated.VariantKey;
-
-                    if (string.IsNullOrWhiteSpace(item.ItemName) && !string.IsNullOrWhiteSpace(validated.SuggestedItemName))
+                    if (!PaperVariantCatalog.ValidateAndNormalize(
+                            selectedPaperType,
+                            item.Size,
+                            item.Layer,
+                            item.Color,
+                            out var validated,
+                            out var variantErrors))
                     {
-                        item.ItemName = validated.SuggestedItemName;
-                        ModelState.Remove(nameof(item.ItemName));
+                        foreach (var (field, message) in variantErrors)
+                        {
+                            ModelState.AddModelError(field, message);
+                        }
+                    }
+                    else
+                    {
+                        var scopedVariantKey = $"{formCategory}|{validated.VariantKey}";
+                        normalizedVariant = new NormalizedPaperVariant
+                        {
+                            CategoryName = actualCategoryName,
+                            Size = validated.Size,
+                            Layer = validated.Layer,
+                            Color = validated.Color,
+                            VariantKey = scopedVariantKey,
+                            VariantSummary = validated.VariantSummary,
+                            SuggestedItemName = validated.SuggestedItemName
+                        };
+
+                        item.PaperType = validated.CategoryName;
+                        item.Size = validated.Size;
+                        item.Layer = validated.Layer;
+                        item.Color = validated.Color;
+                        item.VariantKey = scopedVariantKey;
+
+                        if (string.IsNullOrWhiteSpace(item.ItemName) && !string.IsNullOrWhiteSpace(validated.SuggestedItemName))
+                        {
+                            item.ItemName = validated.SuggestedItemName;
+                            ModelState.Remove(nameof(item.ItemName));
+                        }
+                    }
+                }
+            }
+            else if (formCategory == "lamination")
+            {
+                // Category is fixed to Lamination; Size is stored; no Unit field
+                category = await GetOrCreateSystemCategoryAsync("Lamination");
+                item.CategoryID = category.CategoryID;
+                item.Category = "Lamination";
+                item.PaperType = null;
+                item.Size = string.IsNullOrWhiteSpace(item.Size) ? null : item.Size.Trim();
+                item.Layer = null;
+                item.Color = null;
+                item.VariantKey = null;
+                item.Unit = string.Empty;
+                ModelState.Remove(nameof(item.CategoryID));
+                ModelState.Remove(nameof(item.Unit));
+
+                if (string.IsNullOrWhiteSpace(item.Size))
+                {
+                    ModelState.AddModelError("Size", "Please select or enter a size for Lamination.");
+                }
+
+                normalizedVariant = new NormalizedPaperVariant
+                {
+                    CategoryName = "Lamination",
+                    Size = item.Size,
+                    VariantKey = null,
+                    VariantSummary = item.Size ?? string.Empty,
+                    SuggestedItemName = item.ItemName?.Trim() ?? string.Empty
+                };
+            }
+            else
+            {
+                // Retail Products: same Type of Paper + variant logic as Printing, with Unit fixed to Pack
+                category = await GetOrCreateSystemCategoryAsync("Retail Products");
+                item.CategoryID = category.CategoryID;
+                item.Category = "Retail Products";
+                item.Unit = "Pack";
+                ModelState.Remove(nameof(item.CategoryID));
+                ModelState.Remove(nameof(item.Unit));
+
+                var selectedPaperType = PaperVariantCatalog.NormalizeCategoryName(item.PaperType);
+                if (string.IsNullOrWhiteSpace(selectedPaperType))
+                {
+                    ModelState.AddModelError("PaperType", "Please select a type of paper.");
+                }
+                else
+                {
+                    if (!PaperVariantCatalog.ValidateAndNormalize(
+                            selectedPaperType,
+                            item.Size,
+                            item.Layer,
+                            item.Color,
+                            out var validated,
+                            out var variantErrors))
+                    {
+                        foreach (var (field, message) in variantErrors)
+                        {
+                            ModelState.AddModelError(field, message);
+                        }
+                    }
+                    else
+                    {
+                        var scopedVariantKey = $"retail|{validated.VariantKey}";
+                        normalizedVariant = new NormalizedPaperVariant
+                        {
+                            CategoryName = "Retail Products",
+                            Size = validated.Size,
+                            Layer = validated.Layer,
+                            Color = validated.Color,
+                            VariantKey = scopedVariantKey,
+                            VariantSummary = validated.VariantSummary,
+                            SuggestedItemName = validated.SuggestedItemName
+                        };
+
+                        item.PaperType = validated.CategoryName;
+                        item.Size = validated.Size;
+                        item.Layer = validated.Layer;
+                        item.Color = validated.Color;
+                        item.VariantKey = scopedVariantKey;
+
+                        if (string.IsNullOrWhiteSpace(item.ItemName) && !string.IsNullOrWhiteSpace(validated.SuggestedItemName))
+                        {
+                            item.ItemName = validated.SuggestedItemName;
+                            ModelState.Remove(nameof(item.ItemName));
+                        }
                     }
                 }
             }
@@ -269,7 +436,7 @@ namespace PrintTrack.Controllers
                         ModelState.AddModelError(
                             string.Empty,
                             $"Duplicate paper variant: {normalizedVariant.SuggestedItemName} already exists (Item #{duplicateInTx.ItemID} - \"{duplicateInTx.ItemName}\"). Update the existing variant instead of creating a duplicate.");
-                        PopulateVariantViewBags();
+                        PopulateCreateFormViewBags(formCategory, isLocked);
                         return View("~/Views/Admin/Inventory/Create.cshtml", item);
                     }
 
@@ -293,6 +460,7 @@ namespace PrintTrack.Controllers
                             item.ItemName,
                             Variant = PaperVariantCatalog.FormatVariantSummary(item),
                             item.Category,
+                            item.PaperType,
                             item.Size,
                             item.Layer,
                             item.Color,
@@ -308,7 +476,7 @@ namespace PrintTrack.Controllers
                     await transaction.CommitAsync();
 
                     TempData["SuccessMessage"] = $"Item \"{displayName}\" has been added successfully.";
-                    return RedirectToAction(nameof(InventoryItems));
+                    return RedirectToAction(nameof(InventoryItems), new { tab = formCategory });
                 }
                 catch (DbUpdateException)
                 {
@@ -328,7 +496,7 @@ namespace PrintTrack.Controllers
                 }
             }
 
-            PopulateVariantViewBags();
+            PopulateCreateFormViewBags(formCategory, isLocked);
             return View("~/Views/Admin/Inventory/Create.cshtml", item);
         }
 
@@ -414,6 +582,19 @@ namespace PrintTrack.Controllers
                 else
                 {
                     normalizedVariant = validated;
+
+                    // Printing, Photocopy, and Lamination do not use the Unit field; Retail Products uses Pack only
+                    var editCategoryKey = PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(category.CategoryName);
+                    if (editCategoryKey is "printing" or "photocopy" or "lamination")
+                    {
+                        item.Unit = string.Empty;
+                        ModelState.Remove(nameof(item.Unit));
+                    }
+                    else
+                    {
+                        item.Unit = "Pack";
+                        ModelState.Remove(nameof(item.Unit));
+                    }
                 }
             }
 
@@ -724,9 +905,10 @@ namespace PrintTrack.Controllers
 
         }
 
-        private IQueryable<Inventory> BuildInventoryFilterQuery(string? status, string? category)
+        private async Task<List<Inventory>> GetFilteredInventoryForExportAsync(string? status, string? category)
         {
             var query = _context.Inventory
+                .AsNoTracking()
                 .Include(i => i.CategoryNavigation)
                 .AsQueryable();
 
@@ -735,29 +917,28 @@ namespace PrintTrack.Controllers
                 query = query.Where(i => i.Status == status);
             }
 
-            if (!string.IsNullOrWhiteSpace(category))
-            {
-                var normalizedCategory = PaperVariantCatalog.NormalizeCategoryName(category);
-                query = query.Where(i =>
-                    i.Category == category ||
-                    i.Category == normalizedCategory ||
-                    (i.CategoryNavigation != null &&
-                     (i.CategoryNavigation.CategoryName == category ||
-                      i.CategoryNavigation.CategoryName == normalizedCategory)));
-            }
-
-            return query
+            var items = await query
                 .OrderBy(i => i.Category)
                 .ThenBy(i => i.Size)
                 .ThenBy(i => i.Layer)
                 .ThenBy(i => i.Color)
-                .ThenBy(i => i.ItemName);
+                .ThenBy(i => i.ItemName)
+                .ToListAsync();
+
+            if (PaperVariantCatalog.TryParseReportCategoryKey(category, out var targetKey))
+            {
+                items = items
+                    .Where(i => PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(i) == targetKey)
+                    .ToList();
+            }
+
+            return items;
         }
 
         [HttpGet]
         public async Task<IActionResult> ExportInventoryToExcel(string? status = null, string? category = null)
         {
-            var inventoryItems = await BuildInventoryFilterQuery(status, category).ToListAsync();
+            var inventoryItems = await GetFilteredInventoryForExportAsync(status, category);
             using (var workbook = new XLWorkbook())
             {
                 var worksheet = workbook.Worksheets.Add("Inventory");
@@ -776,14 +957,19 @@ namespace PrintTrack.Controllers
                 for (int i = 0; i < inventoryItems.Count; i++)
                 {
                     var item = inventoryItems[i];
+                    var categoryLabel = PaperVariantCatalog.ResolvePrimaryInventoryCategoryLabel(item);
+                    var unitDisplay = string.Equals(categoryLabel, "Retail Products", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(item.Unit)
+                        ? item.Unit
+                        : "-";
+
                     worksheet.Cell(i + 2, 1).Value = item.ItemID;
                     worksheet.Cell(i + 2, 2).Value = item.ItemName;
-                    worksheet.Cell(i + 2, 3).Value = item.Category ?? "";
+                    worksheet.Cell(i + 2, 3).Value = categoryLabel;
                     worksheet.Cell(i + 2, 4).Value = item.Size ?? "N/A";
                     worksheet.Cell(i + 2, 5).Value = item.Layer ?? "N/A";
                     worksheet.Cell(i + 2, 6).Value = item.Color ?? "N/A";
                     worksheet.Cell(i + 2, 7).Value = item.Quantity;
-                    worksheet.Cell(i + 2, 8).Value = item.Unit;
+                    worksheet.Cell(i + 2, 8).Value = unitDisplay;
                     worksheet.Cell(i + 2, 9).Value = item.UnitPrice;
                     worksheet.Cell(i + 2, 10).Value = item.ReorderLevel;
                     worksheet.Cell(i + 2, 11).Value = item.Status ?? "N/A";
@@ -802,14 +988,18 @@ namespace PrintTrack.Controllers
         [HttpGet]
         public async Task<IActionResult> ExportInventoryToCsv(string? status = null, string? category = null)
         {
-            var inventoryItems = await BuildInventoryFilterQuery(status, category).ToListAsync();
+            var inventoryItems = await GetFilteredInventoryForExportAsync(status, category);
             var csv = new StringBuilder();
             
             csv.AppendLine("Item ID,Item Name,Category,Size,Layer,Color,Quantity,Unit,Unit Price,Reorder Level,Status,Date Added");
             
             foreach (var item in inventoryItems)
             {
-                csv.AppendLine($"\"{item.ItemID}\",\"{item.ItemName}\",\"{item.Category ?? ""}\",\"{item.Size ?? "N/A"}\",\"{item.Layer ?? "N/A"}\",\"{item.Color ?? "N/A"}\",\"{item.Quantity}\",\"{item.Unit}\",\"{item.UnitPrice}\",\"{item.ReorderLevel}\",\"{item.Status ?? "N/A"}\",\"{item.DateAdded:yyyy-MM-dd HH:mm:ss}\"");
+                var categoryLabel = PaperVariantCatalog.ResolvePrimaryInventoryCategoryLabel(item);
+                var unitDisplay = string.Equals(categoryLabel, "Retail Products", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(item.Unit)
+                    ? item.Unit
+                    : "-";
+                csv.AppendLine($"\"{item.ItemID}\",\"{item.ItemName}\",\"{categoryLabel}\",\"{item.Size ?? "N/A"}\",\"{item.Layer ?? "N/A"}\",\"{item.Color ?? "N/A"}\",\"{item.Quantity}\",\"{unitDisplay}\",\"{item.UnitPrice}\",\"{item.ReorderLevel}\",\"{item.Status ?? "N/A"}\",\"{item.DateAdded:yyyy-MM-dd HH:mm:ss}\"");
             }
 
             var bytes = Encoding.UTF8.GetBytes(csv.ToString());
@@ -819,7 +1009,7 @@ namespace PrintTrack.Controllers
         [HttpGet]
         public async Task<IActionResult> ExportInventoryToPdf(string? status = null, string? category = null)
         {
-            var inventoryItems = await BuildInventoryFilterQuery(status, category).ToListAsync();
+            var inventoryItems = await GetFilteredInventoryForExportAsync(status, category);
 
             return new Rotativa.AspNetCore.ViewAsPdf("~/Views/Admin/InventoryReportPDF.cshtml", inventoryItems)
             {

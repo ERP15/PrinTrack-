@@ -29,7 +29,7 @@ namespace PrintTrack.Data
              .HasOne(sd => sd.Item)
              .WithMany()
              .HasForeignKey(sd => sd.ItemID)
-             .OnDelete(DeleteBehavior.Cascade);
+             .OnDelete(DeleteBehavior.SetNull);
 
             modelBuilder.Entity<Models.SalesDetails>()
              .HasOne(sd => sd.Sale)
@@ -65,11 +65,17 @@ namespace PrintTrack.Data
 
             modelBuilder.Entity<Models.ServicePrice>()
                 .HasData(
-                    new Models.ServicePrice { ServicePriceID = 1, ServiceType = "Printing", OptionKey = "Black & White", UnitPrice = 1.50m, IsActive = true },
-                    new Models.ServicePrice { ServicePriceID = 2, ServiceType = "Printing", OptionKey = "Colored", UnitPrice = 2.50m, IsActive = true },
-                    new Models.ServicePrice { ServicePriceID = 3, ServiceType = "Photocopy", OptionKey = "Black & White", UnitPrice = 0.50m, IsActive = true },
-                    new Models.ServicePrice { ServicePriceID = 4, ServiceType = "Photocopy", OptionKey = "Colored", UnitPrice = 2.00m, IsActive = true },
-                    new Models.ServicePrice { ServicePriceID = 5, ServiceType = "Lamination", OptionKey = "Default", UnitPrice = 5.00m, IsActive = true }
+                    new Models.ServicePrice { ServicePriceID = 1, ServiceType = "Printing", OptionKey = "Black & White", UnitPrice = 3.00m, IsActive = true },
+                    new Models.ServicePrice { ServicePriceID = 2, ServiceType = "Printing", OptionKey = "Colored", UnitPrice = 2.50m, IsActive = false },
+                    new Models.ServicePrice { ServicePriceID = 3, ServiceType = "Photocopy", OptionKey = "Black & White", UnitPrice = 2.00m, IsActive = true },
+                    new Models.ServicePrice { ServicePriceID = 4, ServiceType = "Photocopy", OptionKey = "Colored", UnitPrice = 2.00m, IsActive = false },
+                    new Models.ServicePrice { ServicePriceID = 5, ServiceType = "Lamination", OptionKey = "Default", UnitPrice = 5.00m, IsActive = true },
+                    new Models.ServicePrice { ServicePriceID = 6, ServiceType = "Printing", OptionKey = "Colored - Low", UnitPrice = 5.00m, IsActive = true },
+                    new Models.ServicePrice { ServicePriceID = 7, ServiceType = "Printing", OptionKey = "Colored - Medium", UnitPrice = 10.00m, IsActive = true },
+                    new Models.ServicePrice { ServicePriceID = 8, ServiceType = "Printing", OptionKey = "Colored - Full", UnitPrice = 15.00m, IsActive = true },
+                    new Models.ServicePrice { ServicePriceID = 9, ServiceType = "Photocopy", OptionKey = "Colored - Low", UnitPrice = 5.00m, IsActive = true },
+                    new Models.ServicePrice { ServicePriceID = 10, ServiceType = "Photocopy", OptionKey = "Colored - Medium", UnitPrice = 10.00m, IsActive = true },
+                    new Models.ServicePrice { ServicePriceID = 11, ServiceType = "Photocopy", OptionKey = "Colored - Full", UnitPrice = 15.00m, IsActive = true }
                 );
 
             modelBuilder.Entity<Models.AuditLog>()
