@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using MySqlConnector;
 using PrintTrack.Data;
 using PrintTrack.Models;
 
@@ -89,30 +91,63 @@ namespace PrintTrack.Services
                     return await HandleBackupFailureAsync(normalizedTrigger, startedUtc, azureConfigError, settings, cancellationToken);
                 }
 
-                // Step 1: Execute existing Python mysqldump backup implementation
-                var rawPythonResponse = await _pythonApiClient.BackupDatabaseAsync();
-                var dumpResult = JsonSerializer.Deserialize<PythonDumpResponse>(rawPythonResponse, JsonOptions);
+                             // Step 1: Dump database directly using DefaultConnection (works on both Azure & local)
+             var connStr = _configuration.GetConnectionString("DefaultConnection");
+             if (string.IsNullOrWhiteSpace(connStr))
+             {
+                 return await HandleBackupFailureAsync(normalizedTrigger, startedUtc, "DefaultConnection is not configured.", settings, cancellationToken);
+             }
 
-                if (dumpResult == null || !dumpResult.Success || string.IsNullOrWhiteSpace(dumpResult.File))
-                {
-                    var dumpError = SanitizeMessage(dumpResult?.Error ?? "Backup API did not produce a valid dump.");
-                    return await HandleBackupFailureAsync(normalizedTrigger, startedUtc, dumpError, settings, cancellationToken);
-                }
+             var csb = new MySqlConnectionStringBuilder(connStr);
+             var backupDataDir = Path.GetFullPath(Path.Combine(_environment.ContentRootPath, "Backups", "data"));
+             Directory.CreateDirectory(backupDataDir);
 
-                var backupDataDir = Path.GetFullPath(Path.Combine(_environment.ContentRootPath, "Backups", "data"));
-                var sqlFileName = Path.GetFileName(dumpResult.File);
-                var sqlFilePath = Path.GetFullPath(Path.Combine(backupDataDir, sqlFileName));
-                if (!sqlFilePath.StartsWith(backupDataDir, StringComparison.OrdinalIgnoreCase) || !File.Exists(sqlFilePath))
-                {
-                    return await HandleBackupFailureAsync(
-                        normalizedTrigger,
-                        startedUtc,
-                        "Local SQL backup file could not be located after dump completed.",
-                        settings,
-                        cancellationToken);
-                }
+             var sqlFileName = $"{csb.Database}_backup_{startedUtc:yyyyMMdd_HHmmss}.sql";
+             var sqlFilePath = Path.Combine(backupDataDir, sqlFileName);
 
-                tempPlaintextPath = sqlFilePath;
+             var psi = new ProcessStartInfo
+             {
+                 FileName = "mysqldump",
+                 RedirectStandardOutput = true,
+                 RedirectStandardError = true,
+                 UseShellExecute = false,
+                 CreateNoWindow = true
+             };
+             psi.ArgumentList.Add($"--host={csb.Server}");
+             psi.ArgumentList.Add($"--port={csb.Port}");
+             psi.ArgumentList.Add($"--user={csb.UserID}");
+             if (csb.SslMode != MySqlSslMode.None)
+             {
+                 psi.ArgumentList.Add("--ssl-mode=REQUIRED");
+             }
+             psi.ArgumentList.Add("--single-transaction");
+             psi.ArgumentList.Add("--routines");
+             psi.ArgumentList.Add("--triggers");
+             psi.ArgumentList.Add("--column-statistics=0");
+             psi.ArgumentList.Add(csb.Database);
+             psi.Environment["MYSQL_PWD"] = csb.Password;
+
+             using (var proc = Process.Start(psi)!)
+             {
+                 await using (var fs = File.Create(sqlFilePath))
+                 {
+                     await proc.StandardOutput.BaseStream.CopyToAsync(fs, cancellationToken);
+                 }
+                 var stderr = await proc.StandardError.ReadToEndAsync(cancellationToken);
+                 await proc.WaitForExitAsync(cancellationToken);
+
+                 if (proc.ExitCode != 0)
+                 {
+                     return await HandleBackupFailureAsync(
+                         normalizedTrigger,
+                         startedUtc,
+                         SanitizeMessage($"mysqldump failed (exit {proc.ExitCode}): {stderr}"),
+                         settings,
+                         cancellationToken);
+                 }
+             }
+
+             tempPlaintextPath = sqlFilePath;
 
                 // Step 2: Encrypt backup file with AES-256-GCM before uploading
                 var plaintextBytes = await File.ReadAllBytesAsync(sqlFilePath, cancellationToken);
@@ -240,7 +275,7 @@ namespace PrintTrack.Services
                     Success = true,
                     File = encryptedFileName,
                     BlobName = blobName,
-                    Timestamp = dumpResult.Timestamp ?? completedUtc.ToString("yyyyMMdd_HHmmss"),
+                    Timestamp = completedUtc.ToString("yyyyMMdd_HHmmss"),
                     Sha256 = encryptedSha256,
                     Verified = true,
                     Trigger = normalizedTrigger,
