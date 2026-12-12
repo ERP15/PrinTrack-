@@ -43,6 +43,7 @@ const SalesModule = (function () {
         $('#serviceType').val('Retail');
         $('#printingSection').slideUp();
         $('#laminationSection').slideUp();
+        $('#retailSection').slideDown();
         $('#searchBox').val('');
         $('#paperItem').val('');
         $('#paperTypeInfo').val('');
@@ -62,6 +63,7 @@ const SalesModule = (function () {
         updateTotalAmount();
         togglePaymentMethodSection();
         displayItems(allItems);
+        displayCartItems();
     }
 
     function resetSaleForm() {
@@ -213,24 +215,24 @@ const SalesModule = (function () {
                 if (serviceType === 'Photocopy') {
                     $('#paperColor').val('');
                 }
+                $('#retailSection').slideUp();
                 $('#printingSection').slideDown();
                 $('#laminationSection').slideUp();
                 updatePrintColorLabels(serviceType);
                 loadPaperItems(serviceType);
             } else if (serviceType === 'Lamination') {
+                $('#retailSection').slideUp();
                 $('#laminationSection').slideDown();
                 $('#printingSection').slideUp();
                 loadLaminationItems();
             } else {
                 $('#printingSection').slideUp();
                 $('#laminationSection').slideUp();
+                $('#retailSection').slideDown();
+                displayItems(allItems);
             }
 
-            if (cartItems.length > 0) {
-                displayCartItems();
-            } else {
-                displayItems(serviceType === 'Retail' ? allItems : []);
-            }
+            displayCartItems();
         });
     }
 
@@ -624,6 +626,7 @@ const SalesModule = (function () {
                 allItems = data || [];
                 currentServiceType = 'Retail';
                 displayItems(allItems);
+                displayCartItems();
             },
             error: function (xhr, status, error) {
                 console.error('AJAX Error loading items:', status, error);
@@ -1063,15 +1066,15 @@ const SalesModule = (function () {
     function displayItems(items) {
         if (!Array.isArray(items)) {
             console.error('displayItems received non-array:', items);
-            $('#salesBody').html('<tr><td colspan="5" class="text-center text-danger">Invalid data received</td></tr>');
+            $('#retailItemsBody').html('<tr><td colspan="4" class="text-center text-danger">Invalid data received</td></tr>');
             return;
         }
 
         if (items.length === 0) {
             if (currentServiceType === 'Retail') {
-                $('#salesBody').html('<tr><td colspan="5" class="text-center">No items found</td></tr>');
+                $('#retailItemsBody').html('<tr><td colspan="4" class="text-center">No items found</td></tr>');
             } else {
-                $('#salesBody').html('');
+                $('#retailItemsBody').html('');
             }
             return;
         }
@@ -1087,9 +1090,8 @@ const SalesModule = (function () {
                     <td>${name}</td>
                     <td>₱${unitPrice.toFixed(2)}</td>
                     <td>${qty}</td>
-                    <td>-</td>
                     <td>
-                        <button class="btn btn-sm btn-primary addToCart" 
+                        <button type="button" class="btn btn-sm btn-primary addToCart" 
                                 data-id="${id}" 
                                 data-name="${name}" 
                                 data-price="${unitPrice}">
@@ -1100,7 +1102,7 @@ const SalesModule = (function () {
             `;
         }).join('');
 
-        $('#salesBody').html(html);
+        $('#retailItemsBody').html(html);
     }
 
     // Display items in cart
