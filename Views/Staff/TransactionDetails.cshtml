@@ -108,6 +108,13 @@
                                                 Lamination Service
                                             </span>
                                         }
+                                        else if (item.ServiceType == "Wholesale Printing Service")
+                                        {
+                                            <span>
+                                                <i class="fa-solid fa-boxes-stacked text-primary"></i>
+                                                Wholesale Printing Service - @item.Quantity pack(s)
+                                            </span>
+                                        }
                                         else
                                         {
                                             <span>@item.ServiceType Service</span>

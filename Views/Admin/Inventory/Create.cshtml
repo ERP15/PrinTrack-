@@ -1,7 +1,7 @@
 @model PrintTrack.Models.Inventory
 @using PrintTrack.Services
 @{
-    var selectedFormCategory = (ViewBag.SelectedFormCategory as string ?? "retail").ToLowerInvariant();
+    var selectedFormCategory = (ViewBag.SelectedFormCategory as string ?? "printing").ToLowerInvariant();
     var isCategoryLocked = ViewBag.IsCategoryLocked is bool locked && locked;
     var paperCategories = ViewBag.PaperCategories as IEnumerable<PrintTrack.Models.Category>
         ?? Enumerable.Empty<PrintTrack.Models.Category>();
@@ -27,11 +27,6 @@
 {
     <ul class="nav nav-tabs mb-3" id="createCategoryTabs" role="tablist">
         <li class="nav-item" role="presentation">
-            <button type="button" class="nav-link create-cat-tab @(selectedFormCategory == "retail" ? "active" : "")" data-category-mode="retail">
-                <i class="fa-solid fa-boxes-stacked me-1"></i> Retail Products
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
             <button type="button" class="nav-link create-cat-tab @(selectedFormCategory == "printing" ? "active" : "")" data-category-mode="printing">
                 <i class="fa-solid fa-print me-1"></i> Printing
             </button>
@@ -44,6 +39,11 @@
         <li class="nav-item" role="presentation">
             <button type="button" class="nav-link create-cat-tab @(selectedFormCategory == "lamination" ? "active" : "")" data-category-mode="lamination">
                 <i class="fa-solid fa-layer-group me-1"></i> Lamination
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link create-cat-tab @(selectedFormCategory == "wholesale" ? "active" : "")" data-category-mode="wholesale">
+                <i class="fa-solid fa-boxes-stacked me-1"></i> Wholesale Printing Service
             </button>
         </li>
     </ul>
@@ -187,10 +187,10 @@
             'use strict';
 
             var CATEGORY_LABELS = {
-                retail: 'Retail Products',
                 printing: 'Printing',
                 photocopy: 'Photocopy',
-                lamination: 'Lamination'
+                lamination: 'Lamination',
+                wholesale: 'Wholesale Printing Service'
             };
 
             var catalog = window.paperVariantCatalog || {};
@@ -290,8 +290,8 @@
             }
 
             function updateSuggestedItemName() {
-                var mode = hiddenCategoryInput ? hiddenCategoryInput.value : 'retail';
-                if ((mode !== 'retail' && mode !== 'printing' && mode !== 'photocopy') || userEditedItemName || !itemNameInput) {
+                var mode = hiddenCategoryInput ? hiddenCategoryInput.value : 'printing';
+                if ((mode !== 'printing' && mode !== 'photocopy' && mode !== 'wholesale') || userEditedItemName || !itemNameInput) {
                     return;
                 }
 
@@ -368,8 +368,8 @@
             }
 
             function applyFormCategory(mode, useInitialValues) {
-                mode = (mode || 'retail').toLowerCase();
-                if (!CATEGORY_LABELS[mode]) mode = 'retail';
+                mode = (mode || 'printing').toLowerCase();
+                if (!CATEGORY_LABELS[mode]) mode = 'printing';
 
                 if (hiddenCategoryInput) hiddenCategoryInput.value = mode;
                 if (lockedCategoryDisplay) lockedCategoryDisplay.value = CATEGORY_LABELS[mode];
@@ -378,12 +378,12 @@
                     tab.classList.toggle('active', tab.dataset.categoryMode === mode);
                 });
 
-                var isRetail = (mode === 'retail');
+                var isWholesale = (mode === 'wholesale');
                 var isPaperService = (mode === 'printing' || mode === 'photocopy');
-                var usesPaperTypeFields = (isRetail || isPaperService);
+                var usesPaperTypeFields = (isWholesale || isPaperService);
                 var isLamination = (mode === 'lamination');
 
-                // Type of Paper + paper variant fields (Retail Products, Printing & Photocopy)
+                // Type of Paper + paper variant fields (Wholesale Printing Service, Printing & Photocopy)
                 setContainerVisible(paperTypeGroup, paperTypeSelect, usesPaperTypeFields, usesPaperTypeFields);
                 if (usesPaperTypeFields) {
                     updatePaperVariantFields(useInitialValues);
@@ -399,9 +399,9 @@
                     laminationSizeSelect.value = laminationSizeSelect.dataset.initialValue;
                 }
 
-                // Unit field: Retail Products ONLY (Pack only)
-                setContainerVisible(unitGroup, unitSelect, isRetail, isRetail);
-                if (isRetail && unitSelect) {
+                // Unit field: Wholesale Printing Service ONLY (Pack only)
+                setContainerVisible(unitGroup, unitSelect, isWholesale, isWholesale);
+                if (isWholesale && unitSelect) {
                     unitSelect.value = 'Pack';
                 }
 
@@ -456,7 +456,7 @@
                 });
             }
 
-            applyFormCategory(hiddenCategoryInput ? hiddenCategoryInput.value : 'retail', true);
+            applyFormCategory(hiddenCategoryInput ? hiddenCategoryInput.value : 'printing', true);
         }());
     </script>
 }

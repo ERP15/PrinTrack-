@@ -135,7 +135,16 @@ namespace PrintTrack.Controllers
 
             if (auth_user.IsMFARequired)
             {
-                await _mfaService.GenerateAndSendMFACodeAsync(auth_user.Id, auth_user.user_email);
+                try
+                {
+                    await _mfaService.GenerateAndSendMFACodeAsync(auth_user.Id, auth_user.user_email);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to send MFA verification email for user {UserId}", auth_user.Id);
+                    ModelState.AddModelError("", "Unable to send the verification code email right now. Please try again in a moment.");
+                    return View(new User { username = username });
+                }
 
                 _memoryCache.Set($"mfa-pending:{auth_user.Id}", new {auth_user.Id, auth_user.username, auth_user.user_email},
                     new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)});
@@ -190,6 +199,11 @@ namespace PrintTrack.Controllers
                 return RedirectToAction("Login", "Login");
             }
 
+            if (TempData["MFAError"] is string mfaError && !string.IsNullOrWhiteSpace(mfaError))
+            {
+                ModelState.AddModelError("", mfaError);
+            }
+
             var mfaViewModel = new MFAVerificationViewModel
             {
                 UserId = user.Id,
@@ -216,7 +230,16 @@ namespace PrintTrack.Controllers
                 return RedirectToAction("Login", "Login");
             }
 
-            await _mfaService.GenerateAndSendMFACodeAsync(user.Id, user.user_email);
+            try
+            {
+                await _mfaService.GenerateAndSendMFACodeAsync(user.Id, user.user_email);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to resend MFA verification email for user {UserId}", user.Id);
+                TempData["MFAError"] = "Unable to resend the verification code email right now. Please try again in a moment.";
+                return RedirectToAction("VerifyMFA", new { userId = user.Id });
+            }
 
             _memoryCache.Set($"mfa-pending:{user.Id}", new { user.Id, user.username, user.user_email },
                 new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10) });

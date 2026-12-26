@@ -348,6 +348,12 @@ namespace PrintTrack.Controllers
                 return "lamination";
             }
 
+            if (string.Equals(normalized, "Wholesale Printing Service", StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrEmpty(normalized) && normalized.Contains("Wholesale", StringComparison.OrdinalIgnoreCase)))
+            {
+                return "wholesale";
+            }
+
             return "retail";
         }
 
@@ -383,6 +389,7 @@ namespace PrintTrack.Controllers
                     "printing" => "Printing",
                     "photocopy" => "Photocopy",
                     "lamination" => "Lamination",
+                    "wholesale" => "Wholesale Printing Service",
                     _ => "Retail Products"
                 };
             }
@@ -397,7 +404,8 @@ namespace PrintTrack.Controllers
                 ["retail"] = 0,
                 ["printing"] = 0,
                 ["photocopy"] = 0,
-                ["lamination"] = 0
+                ["lamination"] = 0,
+                ["wholesale"] = 0
             };
 
             foreach (var primaryKey in itemPrimaryKeysById.Values)
@@ -414,7 +422,8 @@ namespace PrintTrack.Controllers
                 ["retail"] = 0m,
                 ["printing"] = 0m,
                 ["photocopy"] = 0m,
-                ["lamination"] = 0m
+                ["lamination"] = 0m,
+                ["wholesale"] = 0m
             };
 
             var validSales = _context.Sales
@@ -497,6 +506,15 @@ namespace PrintTrack.Controllers
                     CardVariantClass = "danger",
                     TotalItems = itemCounts["lamination"],
                     TotalSales = Math.Round(salesTotals["lamination"], 2, MidpointRounding.AwayFromZero)
+                },
+                new()
+                {
+                    Key = "wholesale",
+                    Name = "Wholesale Printing Service",
+                    IconClass = "fa-solid fa-boxes-stacked",
+                    CardVariantClass = "",
+                    TotalItems = itemCounts["wholesale"],
+                    TotalSales = Math.Round(salesTotals["wholesale"], 2, MidpointRounding.AwayFromZero)
                 }
             };
 

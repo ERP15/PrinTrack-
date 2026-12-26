@@ -8,12 +8,12 @@
         ?? itemsList.ToDictionary(i => i.ItemID, i => PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(i));
 
     var allCount = itemsList.Count;
-    var retailCount = itemsList.Count(i => primaryKeys.TryGetValue(i.ItemID, out var k) && k == "retail");
     var printingCount = itemsList.Count(i => primaryKeys.TryGetValue(i.ItemID, out var k) && k == "printing");
     var photocopyCount = itemsList.Count(i => primaryKeys.TryGetValue(i.ItemID, out var k) && k == "photocopy");
     var laminationCount = itemsList.Count(i => primaryKeys.TryGetValue(i.ItemID, out var k) && k == "lamination");
+    var wholesaleCount = itemsList.Count(i => primaryKeys.TryGetValue(i.ItemID, out var k) && k == "wholesale");
     var initialAddHref = activeTab == "all" ? Url.Action("Create", "Inventory") : Url.Action("Create", "Inventory", new { category = activeTab });
-    var initialPriceHeader = activeTab is "printing" or "photocopy" or "lamination" ? "Unit Price per Piece" : "Unit Price";
+    var initialPriceHeader = activeTab == "wholesale" ? "Unit Price" : "Unit Price per Piece";
 }
 
 <div class="container-fluid mt-4">
@@ -48,13 +48,6 @@
                     </button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link inventory-tab-btn @(activeTab == "retail" ? "active" : "")"
-                            type="button" role="tab" data-tab="retail" data-tab-label="Retail Products">
-                        <i class="fa-solid fa-boxes-stacked me-2" style="color:#1E3A5F"></i>
-                        Retail Products (<span>@retailCount</span>)
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
                     <button class="nav-link inventory-tab-btn @(activeTab == "printing" ? "active" : "")"
                             type="button" role="tab" data-tab="printing" data-tab-label="Printing">
                         <i class="fa-solid fa-print me-2" style="color:#2C5282"></i>
@@ -75,6 +68,13 @@
                         Lamination (<span>@laminationCount</span>)
                     </button>
                 </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link inventory-tab-btn @(activeTab == "wholesale" ? "active" : "")"
+                            type="button" role="tab" data-tab="wholesale" data-tab-label="Wholesale Printing Service">
+                        <i class="fa-solid fa-boxes-stacked me-2" style="color:#1E3A5F"></i>
+                        Wholesale Printing Service (<span>@wholesaleCount</span>)
+                    </button>
+                </li>
             </ul>
 
             <div class="card">
@@ -87,6 +87,33 @@
                 </div>
 
                 <div class="card-body">
+                    <!-- Search Bar (applies to the active inventory tab) -->
+                    <div class="row g-2 align-items-center mb-3">
+                        <div class="col-md-6 col-lg-5">
+                            <div class="input-group">
+                                <span class="input-group-text bg-white">
+                                    <i class="fa-solid fa-magnifying-glass text-muted"></i>
+                                </span>
+                                <input type="text"
+                                       id="inventorySearchInput"
+                                       class="form-control"
+                                       placeholder="Search in All Items (name, variant, status)..."
+                                       aria-label="Search inventory items"
+                                       autocomplete="off" />
+                                <button type="button"
+                                        id="clearInventorySearchBtn"
+                                        class="btn btn-outline-secondary d-none"
+                                        title="Clear search"
+                                        aria-label="Clear search">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <small id="inventorySearchCount" class="text-muted"></small>
+                        </div>
+                    </div>
+
                     <div class="table-responsive">
                         <table class="table table-bordered mb-0">
                             <thead>
@@ -108,8 +135,20 @@
                                     var displayName = PaperVariantCatalog.FormatDisplayName(item);
                                     var primaryCategoryKey = primaryKeys.TryGetValue(item.ItemID, out var key) ? key : "retail";
                                     var rowHidden = activeTab != "all" && primaryCategoryKey != activeTab;
+                                    var searchText = string.Join(" ", new[]
+                                    {
+                                        item.ItemName,
+                                        item.CategoryNavigation?.CategoryName ?? item.Category,
+                                        item.PaperType,
+                                        item.Size,
+                                        item.Layer,
+                                        item.Color,
+                                        variantSummary,
+                                        item.Status
+                                    }.Where(s => !string.IsNullOrWhiteSpace(s))).ToLowerInvariant();
                                     <tr class="inventory-item-row"
                                         data-primary-category="@primaryCategoryKey"
+                                        data-search-text="@searchText"
                                         style="@(rowHidden ? "display: none;" : null)">
                                         <td>@item.ItemName</td>
                                         <td>@(item.CategoryNavigation?.CategoryName ?? item.Category)</td>
@@ -139,7 +178,7 @@
                                     </tr>
                                 }
                                 <tr id="emptyInventoryTabRow" style="display: none;">
-                                    <td colspan="7" class="text-center text-muted py-4">
+                                    <td colspan="7" class="text-center text-muted py-4" id="emptyInventoryTabMessage">
                                         No inventory items found under <strong id="emptyInventoryTabName"></strong>.
                                     </td>
                                 </tr>
@@ -286,49 +325,123 @@
             cancelBtn.focus();
         });
 
-        // Inventory List category tab filtering (each item belongs strictly to one category)
+        // Inventory List category tab + search filtering (each item belongs strictly to one category)
         var tabButtons = Array.from(document.querySelectorAll('.inventory-tab-btn'));
         var itemRows = Array.from(document.querySelectorAll('.inventory-item-row'));
         var addItemBtn = document.getElementById('addItemBtn');
         var priceColHeader = document.getElementById('inventoryPriceColHeader');
         var emptyTabRow = document.getElementById('emptyInventoryTabRow');
-        var emptyTabName = document.getElementById('emptyInventoryTabName');
+        var emptyTabMessage = document.getElementById('emptyInventoryTabMessage');
+        var searchInput = document.getElementById('inventorySearchInput');
+        var clearSearchBtn = document.getElementById('clearInventorySearchBtn');
+        var searchCountEl = document.getElementById('inventorySearchCount');
 
-        function activateInventoryTab(tabKey, tabLabel) {
-            tabKey = (tabKey || 'all').toLowerCase();
+        var currentTabKey = 'all';
+        var currentTabLabel = 'All Items';
+
+        function applyInventoryFilters() {
+            var rawQuery = searchInput ? searchInput.value.trim() : '';
+            var query = rawQuery.toLowerCase();
+            var tabTotalCount = 0;
             var visibleCount = 0;
 
             itemRows.forEach(function (row) {
                 var rowCat = (row.dataset.primaryCategory || 'retail').toLowerCase();
-                var matches = tabKey === 'all' || rowCat === tabKey;
-                row.style.display = matches ? '' : 'none';
-                if (matches) visibleCount++;
+                var matchesTab = currentTabKey === 'all' || rowCat === currentTabKey;
+                if (matchesTab) {
+                    tabTotalCount++;
+                }
+
+                var searchText = (row.dataset.searchText || '').toLowerCase();
+                var matchesSearch = !query || searchText.indexOf(query) !== -1;
+                var visible = matchesTab && matchesSearch;
+
+                row.style.display = visible ? '' : 'none';
+                if (visible) {
+                    visibleCount++;
+                }
             });
 
-            tabButtons.forEach(function (btn) {
-                btn.classList.toggle('active', btn.dataset.tab === tabKey);
-            });
-
-            if (addItemBtn) {
-                addItemBtn.href = tabKey === 'all'
-                    ? '/Inventory/Create'
-                    : '/Inventory/Create?category=' + encodeURIComponent(tabKey);
+            if (clearSearchBtn) {
+                clearSearchBtn.classList.toggle('d-none', rawQuery.length === 0);
             }
 
-            if (priceColHeader) {
-                priceColHeader.textContent = (tabKey === 'printing' || tabKey === 'photocopy' || tabKey === 'lamination')
-                    ? 'Unit Price per Piece'
-                    : 'Unit Price';
+            if (searchCountEl) {
+                if (rawQuery.length > 0) {
+                    searchCountEl.textContent = 'Showing ' + visibleCount + ' of ' + tabTotalCount + ' item' + (tabTotalCount === 1 ? '' : 's');
+                } else {
+                    searchCountEl.textContent = '';
+                }
             }
 
             if (emptyTabRow) {
                 if (visibleCount === 0) {
-                    if (emptyTabName) emptyTabName.textContent = tabLabel || tabKey;
+                    if (emptyTabMessage) {
+                        emptyTabMessage.textContent = '';
+                        if (rawQuery.length > 0) {
+                            emptyTabMessage.appendChild(document.createTextNode('No inventory items matching "'));
+                            var qStrong = document.createElement('strong');
+                            qStrong.textContent = rawQuery;
+                            emptyTabMessage.appendChild(qStrong);
+                            emptyTabMessage.appendChild(document.createTextNode('" under '));
+                            var tStrong = document.createElement('strong');
+                            tStrong.textContent = currentTabLabel;
+                            emptyTabMessage.appendChild(tStrong);
+                            emptyTabMessage.appendChild(document.createTextNode('.'));
+                        } else {
+                            emptyTabMessage.appendChild(document.createTextNode('No inventory items found under '));
+                            var tabStrong = document.createElement('strong');
+                            tabStrong.textContent = currentTabLabel;
+                            emptyTabMessage.appendChild(tabStrong);
+                            emptyTabMessage.appendChild(document.createTextNode('.'));
+                        }
+                    }
                     emptyTabRow.style.display = '';
                 } else {
                     emptyTabRow.style.display = 'none';
                 }
             }
+        }
+
+        function activateInventoryTab(tabKey, tabLabel) {
+            currentTabKey = (tabKey || 'all').toLowerCase();
+            currentTabLabel = tabLabel || currentTabKey;
+
+            tabButtons.forEach(function (btn) {
+                btn.classList.toggle('active', btn.dataset.tab === currentTabKey);
+            });
+
+            if (addItemBtn) {
+                addItemBtn.href = currentTabKey === 'all'
+                    ? '/Inventory/Create'
+                    : '/Inventory/Create?category=' + encodeURIComponent(currentTabKey);
+            }
+
+            if (priceColHeader) {
+                priceColHeader.textContent = (currentTabKey === 'printing' || currentTabKey === 'photocopy' || currentTabKey === 'lamination')
+                    ? 'Unit Price per Piece'
+                    : 'Unit Price';
+            }
+
+            if (searchInput) {
+                searchInput.placeholder = 'Search in ' + currentTabLabel + ' (name, variant, status)...';
+            }
+
+            applyInventoryFilters();
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener('input', applyInventoryFilters);
+        }
+
+        if (clearSearchBtn) {
+            clearSearchBtn.addEventListener('click', function () {
+                if (searchInput) {
+                    searchInput.value = '';
+                    searchInput.focus();
+                }
+                applyInventoryFilters();
+            });
         }
 
         tabButtons.forEach(function (btn) {

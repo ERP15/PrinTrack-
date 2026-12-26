@@ -309,7 +309,8 @@ namespace PrintTrack.Services
             "Retail Products",
             "Printing",
             "Photocopy",
-            "Lamination"
+            "Lamination",
+            "Wholesale Printing Service"
         };
 
         public static string ResolvePrimaryInventoryCategoryKey(Inventory? item)
@@ -342,6 +343,13 @@ namespace PrintTrack.Services
                 return "lamination";
             }
 
+            if (categoryName.Equals("Wholesale Printing Service", StringComparison.OrdinalIgnoreCase) ||
+                categoryName.Equals("Wholesale", StringComparison.OrdinalIgnoreCase) ||
+                categoryName.Contains("Wholesale", StringComparison.OrdinalIgnoreCase))
+            {
+                return "wholesale";
+            }
+
             // Retail Products and any legacy non-service categories belong strictly to "retail"
             return "retail";
         }
@@ -353,6 +361,7 @@ namespace PrintTrack.Services
                 "printing" => "Printing",
                 "photocopy" => "Photocopy",
                 "lamination" => "Lamination",
+                "wholesale" => "Wholesale Printing Service",
                 _ => "Retail Products"
             };
         }
@@ -389,6 +398,14 @@ namespace PrintTrack.Services
                 trimmed.Contains("Lamination", StringComparison.OrdinalIgnoreCase))
             {
                 key = "lamination";
+                return true;
+            }
+
+            if (trimmed.Equals("Wholesale Printing Service", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Equals("wholesale", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.Contains("Wholesale", StringComparison.OrdinalIgnoreCase))
+            {
+                key = "wholesale";
                 return true;
             }
 

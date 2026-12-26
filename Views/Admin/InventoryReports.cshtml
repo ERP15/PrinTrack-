@@ -54,10 +54,10 @@
     <div class="row">
         <div class="col-12">
             <!-- Category Summary Cards -->
-            <div class="row mb-2">
+            <div class="row row-cols-1 row-cols-md-5 g-3 mb-2">
                 @foreach (var summary in categorySummaries)
                 {
-                    <div class="col-md-3">
+                    <div class="col">
                         <div class="stat-card @summary.CardVariantClass inventory-category-card"
                              role="button"
                              tabindex="0"

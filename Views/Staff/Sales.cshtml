@@ -17,16 +17,16 @@
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">Service Type</label>
                     <select id="serviceType" class="form-select">
-                        <option value="Retail">Retail Product</option>
                         <option value="Printing">Printing</option>
                         <option value="Photocopy">Photocopy (Xerox)</option>
                         <option value="Lamination">Lamination</option>
+                        <option value="Wholesale Printing Service">Wholesale Printing Service</option>
                     </select>
                 </div>
             </div>
 
             <!-- PRINTING OPTIONS -->
-            <div id="printingSection" class="border rounded p-3 mb-4" style="display:none;">
+            <div id="printingSection" class="border rounded p-3 mb-4">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h5 class="mb-0">
                         <i class="fa-solid fa-print me-2"></i>
@@ -161,32 +161,150 @@
                 </div>
             </div>
 
-            <!-- RETAIL PRODUCT OPTIONS -->
-            <div id="retailSection" class="border rounded p-3 mb-4">
-                <h5 class="mb-3">
-                    <i class="fa-solid fa-box-open me-2"></i>
-                    Retail Products
-                </h5>
-                <!-- SEARCH -->
-                <div class="mb-3">
-                    <input type="text"
-                           id="searchBox"
-                           class="form-control"
-                           placeholder="Search Product" />
+            <!-- WHOLESALE PRINTING SERVICE OPTIONS -->
+            <div id="wholesalePrintingSection" class="border rounded p-3 mb-4" style="display:none;">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="mb-0">
+                        <i class="fa-solid fa-boxes-stacked me-2"></i>
+                        Wholesale Printing Service Details
+                    </h5>
+                    <button type="button" class="btn btn-outline-primary" id="editWholesalePrices">
+                        <i class="fa-solid fa-pen-to-square me-2"></i>
+                        Edit Price
+                    </button>
                 </div>
-                <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Item</th>
-                                <th>Price</th>
-                                <th>Stock</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody id="retailItemsBody">
-                        </tbody>
-                    </table>
+
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold" for="wholesaleType">Wholesale Type</label>
+                        <select id="wholesaleType" class="form-select">
+                            <option value="Carbonless Print">Carbonless Print</option>
+                            <option value="Newsprint">Newsprint</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- CARBONLESS PRINT SUB-SECTION -->
+                <div id="wholesaleCarbonlessFields">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label" for="wholesalePaperItem">Paper Used (Carbonless Paper)</label>
+                            <select id="wholesalePaperItem" class="form-select">
+                                <option value="">Select Carbonless Paper</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label" for="wholesalePaperSize">Size</label>
+                            <select id="wholesalePaperSize" class="form-select">
+                                <option value="Short">Short</option>
+                                <option value="Long">Long</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label" for="wholesalePaperLayer">Layer</label>
+                            <select id="wholesalePaperLayer" class="form-select">
+                                <option value="Top">Top (White)</option>
+                                <option value="Middle">Middle (Colored)</option>
+                                <option value="Bottom">Bottom (Colored)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label" for="wholesalePaperPriceDisplay">Wholesale Price</label>
+                            <input type="text" id="wholesalePaperPriceDisplay" class="form-control" value="₱310.00" readonly />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label" for="wholesaleQuantity">Quantity (Packs)</label>
+                            <input type="number" id="wholesaleQuantity" class="form-control" min="1" value="1" />
+                        </div>
+                    </div>
+
+                    <hr class="my-3" />
+                    <h6 class="mb-3">
+                        <i class="fa-solid fa-print me-2"></i>
+                        Printing Details
+                    </h6>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label" for="wholesalePrintColor">Color / Coverage</label>
+                            <select id="wholesalePrintColor" class="form-select">
+                                <option value="Black & White">Black & White</option>
+                                <option value="Colored - Low">Colored – Low / Partial (Text or Small Logo, ≤25%)</option>
+                                <option value="Colored - Medium">Colored – Medium / Half Page (~50%)</option>
+                                <option value="Colored - Full">Colored – Full / Heavy Graphic (75%–100%)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label" for="wholesalePageCount">Pages</label>
+                            <input type="number" id="wholesalePageCount" class="form-control" min="1" value="1" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label" for="wholesaleCopies">Copies</label>
+                            <input type="number" id="wholesaleCopies" class="form-control" min="1" value="1" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="wholesalePrintSide">Print Side</label>
+                            <select id="wholesalePrintSide" class="form-select">
+                                <option>Single Side</option>
+                                <option>Back-to-Back</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-3 mt-1">
+                        <div class="col-md-3">
+                            <label class="form-label" for="wholesalePaperTypeInfo">Type of Paper</label>
+                            <input type="text" id="wholesalePaperTypeInfo" class="form-control" placeholder="Auto-filled from selected item" readonly />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="wholesalePaperColor">Paper Color</label>
+                            <select id="wholesalePaperColor" class="form-select">
+                                <option value="White">White</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="wholesalePaperNeeded">Total Paper Sheets</label>
+                            <input type="text" id="wholesalePaperNeeded" class="form-control" value="1 sheet" readonly />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="wholesaleEstimatedTotal">Estimated Total</label>
+                            <input type="text" id="wholesaleEstimatedTotal" class="form-control fw-semibold" value="₱0.00" readonly />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NEWSPRINT SUB-SECTION -->
+                <div id="wholesaleNewsprintFields" style="display:none;">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label" for="wholesaleNewsprintItem">Paper Used (Newsprint)</label>
+                            <select id="wholesaleNewsprintItem" class="form-select">
+                                <option value="">Select Newsprint Paper (Optional)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="wholesaleNewsprintSize">Size &amp; Price</label>
+                            <select id="wholesaleNewsprintSize" class="form-select">
+                                <option value="Short">Short — ₱100.00</option>
+                                <option value="Long">Long — ₱150.00</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label" for="wholesaleNewsprintPriceDisplay">Price</label>
+                            <input type="text" id="wholesaleNewsprintPriceDisplay" class="form-control" value="₱100.00" readonly />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="wholesaleNewsprintQuantity">Quantity (Packs)</label>
+                            <input type="number" id="wholesaleNewsprintQuantity" class="form-control" min="1" value="1" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row mt-3">
+                    <div class="col-md-3">
+                        <button type="button" class="btn btn-success w-100 addServiceToCartBtn" id="addWholesaleServiceToCart">
+                            <i class="fa-solid fa-plus me-2"></i>
+                            Add Service
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -341,6 +459,35 @@
             </div>
         </div>
     </div>
+    <div class="modal fade" id="editWholesalePricesModal" tabindex="-1" aria-labelledby="editWholesalePricesTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editWholesalePricesTitle">Edit Wholesale Printing Service Prices</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted">Update the wholesale price per pack for Carbonless Print and Newsprint.</p>
+                    <div class="table-responsive">
+                        <table class="table align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Option</th>
+                                    <th>Price per pack (₱)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="wholesalePriceRows"></tbody>
+                        </table>
+                    </div>
+                    <div class="alert alert-danger d-none" id="wholesalePriceError" role="alert"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="saveWholesalePrices">Save Prices</button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 @section Scripts {
@@ -351,18 +498,18 @@
 
                  $("#serviceType").change(function(){
                      let value=$(this).val();
-                     $("#retailSection").hide();
                      $("#printingSection").hide();
                      $("#laminationSection").hide();
+                     $("#wholesalePrintingSection").hide();
 
-                     if(value=="Retail"){
-                         $("#retailSection").show();
-                     }
-                     else if(value=="Printing"||value=="Photocopy"){
+                     if(value=="Printing"||value=="Photocopy"){
                          $("#printingSection").show();
                      }
                      else if(value=="Lamination"){
                          $("#laminationSection").show();
+                     }
+                     else if(value=="Wholesale Printing Service"){
+                         $("#wholesalePrintingSection").show();
                      }
                  });
 

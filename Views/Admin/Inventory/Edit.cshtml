@@ -15,6 +15,7 @@
     
     <input type="hidden" asp-for="ItemID" />
     <input type="hidden" asp-for="CategoryID" />
+    <input type="hidden" asp-for="PaperType" />
     <input type="hidden" asp-for="IsReorderLevelManuallySet" />
     <input type="hidden" id="OriginalQuantity" name="originalQuantity" value="@originalQuantity" />
 
@@ -25,9 +26,17 @@
                id="FixedCategoryName"
                class="form-control"
                value="@Model.Category"
-               data-category-name="@Model.Category"
+               data-category-name="@(!string.IsNullOrWhiteSpace(Model.PaperType) ? Model.PaperType : Model.Category)"
                disabled />
     </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.PaperType))
+    {
+        <div class="mb-3">
+            <label>Type of Paper</label>
+            <input type="text" class="form-control" value="@Model.PaperType" disabled />
+        </div>
+    }
 
     <!-- 2. Size: Dynamically filtered per category -->
     <div class="mb-3" data-field="Size" style="display: none;">

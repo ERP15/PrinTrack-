@@ -1,18 +1,15 @@
-﻿from ast import In
-from ctypes import pythonapi
 import datetime
-from math import e
-import secrets
-from unittest import result
 from flask import Flask, request, jsonify
 from functools import wraps
 from flask_cors import CORS
 import pandas as pd
-from prophet import Prophet
-from db_backup import main as backup_database
-from dotenv import load_dotenv #type: ignore
+import numpy as np
+from statsforecast import StatsForecast
+from statsforecast.models import AutoARIMA
+from db_backup import main as backup_database, verify_restore_sql
+from dotenv import load_dotenv  # type: ignore
 import os
-import jwt # type: ignore
+import jwt  # type: ignore
 
 
 load_dotenv()  # Load environment variables from .env file
@@ -126,10 +123,7 @@ def forecast():
         df = df.sort_values('ds')
 
         # Combine duplicate dates if necessary
-        df = (
-            df.groupby('ds', as_index=False)['y']
-            .sum()
-        )
+        df = df.groupby('ds', as_index=False)['y'].sum()
 
         # Minimum data requirement
         if len(df) < 14:
@@ -137,41 +131,48 @@ def forecast():
                 "error": "At least 14 days of historical sales data are required for forecasting."
             }), 400
 
-        # Create Prophet model
-        model = Prophet(
-            daily_seasonality=False,
-            weekly_seasonality=True,
-            yearly_seasonality=False
+        # statsforecast expects: unique_id, ds (int ordinal or datetime), y
+        df['unique_id'] = 'sales'
+        df['ds'] = df['ds'].dt.to_period('D').apply(lambda p: p.ordinal)
+
+        os.environ['NIXTLA_ID_AS_COL'] = '1'
+
+        sf = StatsForecast(
+            models=[AutoARIMA(season_length=7)],
+            freq=1,
+            fallback_model=AutoARIMA(season_length=1),
         )
+        sf.fit(df[['unique_id', 'ds', 'y']])
 
-        # Train model
-        model.fit(df)
+        # Forecast 30 days ahead, also return 80% prediction intervals
+        forecast_df = sf.predict(h=30, level=[80])
 
-        # Generate next 30 days
-        future = model.make_future_dataframe(
-            periods=30,
-            freq='D'
-        )
+        # Rename columns to match the Prophet output format the front-end expects
+        forecast_df = forecast_df.reset_index(drop=True)
+        forecast_df = forecast_df.rename(columns={
+            'AutoARIMA': 'yhat',
+            'AutoARIMA-lo-80': 'yhat_lower',
+            'AutoARIMA-hi-80': 'yhat_upper',
+        })
 
-        # Generate forecast
-        forecast = model.predict(future)
-
-        # Get only future 30 days
-        result = forecast[
-            ['ds', 'yhat', 'yhat_lower', 'yhat_upper']
-        ].tail(30)
-
-        # Format date for JSON
-        result['ds'] = result['ds'].dt.strftime('%Y-%m-%d')
+        # Reconstruct calendar dates from ordinal
+        last_ordinal = int(df['ds'].iloc[-1])
+        forecast_df['ds'] = [
+            (pd.Period(ordinal=last_ordinal + i + 1, freq='D').to_timestamp()
+             .strftime('%Y-%m-%d'))
+            for i in range(len(forecast_df))
+        ]
 
         # Prevent negative sales predictions
-        result['yhat'] = result['yhat'].clip(lower=0)
-        result['yhat_lower'] = result['yhat_lower'].clip(lower=0)
-        result['yhat_upper'] = result['yhat_upper'].clip(lower=0)
+        for col in ['yhat', 'yhat_lower', 'yhat_upper']:
+            if col in forecast_df.columns:
+                forecast_df[col] = forecast_df[col].clip(lower=0)
+            else:
+                forecast_df[col] = 0.0
 
-        return jsonify(
-            result.to_dict(orient='records')
-        )
+        result = forecast_df[['ds', 'yhat', 'yhat_lower', 'yhat_upper']]
+
+        return jsonify(result.to_dict(orient='records'))
 
     except Exception as ex:
 

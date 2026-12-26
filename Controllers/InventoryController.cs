@@ -154,7 +154,7 @@ namespace PrintTrack.Controllers
 
         public async Task<IActionResult> InventoryItems(string? tab = null)
         {
-            var items = await _context.Inventory
+            var allItems = await _context.Inventory
                 .Include(i => i.CategoryNavigation)
                 .OrderBy(i => i.Category)
                 .ThenBy(i => i.Size)
@@ -163,8 +163,12 @@ namespace PrintTrack.Controllers
                 .ThenBy(i => i.ItemName)
                 .ToListAsync();
 
+            var items = allItems
+                .Where(i => PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(i) != "retail")
+                .ToList();
+
             var normalizedTab = (tab ?? "all").Trim().ToLowerInvariant();
-            if (normalizedTab is not ("all" or "retail" or "printing" or "photocopy" or "lamination"))
+            if (normalizedTab is not ("all" or "printing" or "photocopy" or "lamination" or "wholesale"))
             {
                 normalizedTab = "all";
             }
@@ -182,10 +186,10 @@ namespace PrintTrack.Controllers
             var normalized = (category ?? string.Empty).Trim().ToLowerInvariant();
             return normalized switch
             {
-                "printing" => "printing",
                 "photocopy" => "photocopy",
                 "lamination" => "lamination",
-                _ => "retail"
+                "wholesale" => "wholesale",
+                _ => "printing"
             };
         }
 
@@ -198,7 +202,8 @@ namespace PrintTrack.Controllers
                     return !name.Contains("Lamination", StringComparison.OrdinalIgnoreCase) &&
                            !name.Equals("Retail Products", StringComparison.OrdinalIgnoreCase) &&
                            !name.Equals("Printing", StringComparison.OrdinalIgnoreCase) &&
-                           !name.Equals("Photocopy", StringComparison.OrdinalIgnoreCase);
+                           !name.Equals("Photocopy", StringComparison.OrdinalIgnoreCase) &&
+                           !name.Equals("Wholesale Printing Service", StringComparison.OrdinalIgnoreCase);
                 })
                 .ToList();
         }
@@ -229,7 +234,8 @@ namespace PrintTrack.Controllers
         //GET: Inventory/Create
         public IActionResult Create(string? category = null)
         {
-            var hasExplicitCategory = !string.IsNullOrWhiteSpace(category);
+            var normalizedParam = (category ?? string.Empty).Trim().ToLowerInvariant();
+            var hasExplicitCategory = normalizedParam is "printing" or "photocopy" or "lamination" or "wholesale";
             var formCategory = NormalizeInventoryFormCategory(category);
             PopulateCreateFormViewBags(formCategory, isCategoryLocked: hasExplicitCategory);
             return View("~/Views/Admin/Inventory/Create.cshtml");
@@ -251,13 +257,18 @@ namespace PrintTrack.Controllers
             Category? category = null;
             NormalizedPaperVariant? normalizedVariant = null;
 
-            if (formCategory is "printing" or "photocopy")
+            if (formCategory is "printing" or "photocopy" or "wholesale")
             {
-                var actualCategoryName = formCategory == "printing" ? "Printing" : "Photocopy";
+                var actualCategoryName = formCategory switch
+                {
+                    "photocopy" => "Photocopy",
+                    "wholesale" => "Wholesale Printing Service",
+                    _ => "Printing"
+                };
                 category = await GetOrCreateSystemCategoryAsync(actualCategoryName);
                 item.CategoryID = category.CategoryID;
                 item.Category = actualCategoryName;
-                item.Unit = string.Empty;
+                item.Unit = formCategory == "wholesale" ? "Pack" : string.Empty;
                 ModelState.Remove(nameof(item.CategoryID));
                 ModelState.Remove(nameof(item.Unit));
 
@@ -516,7 +527,8 @@ namespace PrintTrack.Controllers
             item.Category = PaperVariantCatalog.NormalizeCategoryName(effectiveCategory);
 
             // Normalize legacy combined Carbonless Paper layer value (e.g., "Top White") for dropdown preselection
-            if (item.Category == PaperVariantCatalog.CarbonlessPaper &&
+            var effectivePaperType = PaperVariantCatalog.NormalizeCategoryName(item.PaperType ?? item.Category);
+            if (effectivePaperType == PaperVariantCatalog.CarbonlessPaper &&
                 !string.IsNullOrWhiteSpace(item.Layer) &&
                 string.IsNullOrWhiteSpace(item.Color))
             {
@@ -566,8 +578,14 @@ namespace PrintTrack.Controllers
             NormalizedPaperVariant? normalizedVariant = null;
             if (category != null)
             {
+                var editCategoryKey = PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(category.CategoryName);
+                var hasPaperType = !string.IsNullOrWhiteSpace(item.PaperType);
+                var ruleTargetName = hasPaperType
+                    ? PaperVariantCatalog.NormalizeCategoryName(item.PaperType)
+                    : category.CategoryName;
+
                 if (!PaperVariantCatalog.ValidateAndNormalize(
-                        category.CategoryName,
+                        ruleTargetName,
                         item.Size,
                         item.Layer,
                         item.Color,
@@ -581,10 +599,27 @@ namespace PrintTrack.Controllers
                 }
                 else
                 {
-                    normalizedVariant = validated;
+                    if (hasPaperType)
+                    {
+                        var scopedVariantKey = $"{editCategoryKey}|{validated.VariantKey}";
+                        normalizedVariant = new NormalizedPaperVariant
+                        {
+                            CategoryName = category.CategoryName,
+                            Size = validated.Size,
+                            Layer = validated.Layer,
+                            Color = validated.Color,
+                            VariantKey = scopedVariantKey,
+                            VariantSummary = validated.VariantSummary,
+                            SuggestedItemName = validated.SuggestedItemName
+                        };
+                        item.PaperType = validated.CategoryName;
+                    }
+                    else
+                    {
+                        normalizedVariant = validated;
+                    }
 
-                    // Printing, Photocopy, and Lamination do not use the Unit field; Retail Products uses Pack only
-                    var editCategoryKey = PaperVariantCatalog.ResolvePrimaryInventoryCategoryKey(category.CategoryName);
+                    // Printing, Photocopy, and Lamination do not use the Unit field; Retail Products & Wholesale use Pack
                     if (editCategoryKey is "printing" or "photocopy" or "lamination")
                     {
                         item.Unit = string.Empty;
@@ -673,6 +708,10 @@ namespace PrintTrack.Controllers
                 existingItem.ItemName = item.ItemName.Trim();
                 existingItem.CategoryID = item.CategoryID;
                 existingItem.Category = normalizedVariant.CategoryName;
+                if (!string.IsNullOrWhiteSpace(item.PaperType))
+                {
+                    existingItem.PaperType = item.PaperType;
+                }
                 existingItem.Size = normalizedVariant.Size;
                 existingItem.Color = normalizedVariant.Color;
                 existingItem.Layer = normalizedVariant.Layer;

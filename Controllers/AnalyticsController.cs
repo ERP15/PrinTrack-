@@ -173,7 +173,15 @@ namespace PrintTrack.Controllers
             var salesDetailsInRange = _context.SalesDetails
                 .Where(sd => salesInRange.Any(s => s.SaleID == sd.SaleID));
 
-            decimal totalSales = await salesInRange.SumAsync(s => s.TotalAmount);
+            var salesForTotals = await _context.Sales
+                .AsNoTracking()
+                .Include(s => s.Reversal)
+                .Include(s => s.CreditPayments)
+                .Include(s => s.CreditAdjustments)
+                .Where(s => s.TransactionDate >= startDate && s.TransactionDate < endDate)
+                .ToListAsync();
+
+            decimal totalSales = salesForTotals.Sum(s => CreditCollectionsController.GetRealizedSaleAmount(s));
 
             int printJobs = await salesDetailsInRange
                 .Where(sd => sd.ServiceType == "Printing")
@@ -193,16 +201,24 @@ namespace PrintTrack.Controllers
 
         private async Task<List<Dictionary<string, object>>> GetSalesTrend(DateTime startDate, DateTime endDate)
         {
-            var trend = await _context.Sales
+            var trendSales = await _context.Sales
+                .AsNoTracking()
+                .Include(s => s.Reversal)
+                .Include(s => s.CreditPayments)
+                .Include(s => s.CreditAdjustments)
                 .Where(s => s.TransactionDate >= startDate && s.TransactionDate < endDate && !_context.SaleReversals.Any(r => r.OriginalSaleID == s.SaleID))
+                .ToListAsync();
+
+            // Credit sales only contribute what has been collected, matching the KPI Total Sales
+            var trend = trendSales
                 .GroupBy(s => s.TransactionDate.Date)
                 .Select(g => new
                 {
                     Date = g.Key,
-                    TotalSales = g.Sum(x => x.TotalAmount)
+                    TotalSales = g.Sum(x => CreditCollectionsController.GetRealizedSaleAmount(x))
                 })
                 .OrderBy(x => x.Date)
-                .ToListAsync();
+                .ToList();
 
             return trend.Select(x => new Dictionary<string, object>
             {
@@ -360,16 +376,23 @@ namespace PrintTrack.Controllers
         {
             try
             {
-                var salesData = await _context.Sales
+                var forecastSales = await _context.Sales
+                    .AsNoTracking()
+                    .Include(s => s.Reversal)
+                    .Include(s => s.CreditPayments)
+                    .Include(s => s.CreditAdjustments)
                     .Where(s => !_context.SaleReversals.Any(r => r.OriginalSaleID == s.SaleID))
+                    .ToListAsync();
+
+                var salesData = forecastSales
                     .GroupBy(s => s.TransactionDate.Date)
                     .Select(g => new
                     {
                         Date = g.Key,
-                        TotalSales = g.Sum(x => x.TotalAmount)
+                        TotalSales = g.Sum(x => CreditCollectionsController.GetRealizedSaleAmount(x))
                     })
                     .OrderBy(x => x.Date)
-                    .ToListAsync();
+                    .ToList();
 
                 if (salesData.Count < 14)
                 {
